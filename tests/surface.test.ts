@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
 import { SURFACES, evaluateSpecimenSurface, attachmentSocket } from "../src/speciesSurfaces";
 import { triangleContact, relaxContacts } from "../src/contacts";
+import { bracketTimes, prepareSurface, VERTEX_BUDGET } from "../src/prepareSurface";
 import { edgeSample } from "../src/petalMesh";
 import { attachments } from "../src/surface";
 import { createSettings, assignPreset } from "../src/settings";
@@ -111,4 +112,18 @@ test('default dahlia layers remain staggered with organic angular variation',()=
       expect(nearest).toBeLessThan(spacing*0.7);
     }
   }
+});
+
+test('a still flower needs only the poses around its open state',()=>{
+  expect(bracketTimes(1)).toEqual([1]);
+  expect(bracketTimes(0)).toEqual([0]);
+  expect(bracketTimes(0.3)).toEqual([0.25,0.35]);
+});
+
+test('dense specimens stay within the vertex budget and keep every pose',()=>{
+  const s=createSettings(); assignPreset(s,PRESETS.find(p=>p.name==='VelvetDahlia')!);
+  const result=prepareSurface(s,[1]);
+  expect(result.ids.length).toBeLessThanOrEqual(VERTEX_BUDGET);
+  expect(result.poses.length).toBe(1);
+  expect(result.normals[0]!.length).toBe(result.poses[0]!.length);
 });

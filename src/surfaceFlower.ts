@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Group, Mesh, SphereGeometry, MeshPhysicalNodeMaterial } from "three/webgpu";
+import { BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute, Group, Mesh, SphereGeometry, MeshPhysicalNodeMaterial } from "three/webgpu";
 import type { FlowerView } from "./flowerMaterial";
 import type { FlowerSettings } from "./settings";
 import type { PreparedSurface } from "./prepareSurface";
@@ -26,28 +26,28 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
     signature=next; document.body.dataset.preparing='true';
     if(request) {worker.terminate(); worker=new Worker(new URL('./surface.worker.ts',import.meta.url),{type:'module'});}
     worker.onmessage=receive;
-    worker.postMessage({id:++request,settings:{...settings}});
+    worker.postMessage({id:++request,settings:{...settings},open:bloomState(settings.animation/10,settings.closedScale).open});
   }
   function receive(event: MessageEvent) {
     if(disposed || event.data.id!==request) return;
     if(event.data.error) { console.error(event.data.error); document.body.dataset.preparing='error'; return; }
     const result=event.data.result as PreparedSurface;
+    // Normals are computed in the worker. Doing this here for twelve dense poses
+    // blocked the main thread, which froze orbiting while a specimen loaded.
     const geometry=new BufferGeometry();
     geometry.setAttribute('position',new Float32BufferAttribute(result.poses[0]!,3));
+    geometry.setAttribute('normal',new Float32BufferAttribute(result.normals[0]!,3));
     geometry.setAttribute('uv',new Float32BufferAttribute(result.uv,2));
     geometry.setAttribute('petalId',new Float32BufferAttribute(result.ids,1));
     geometry.setAttribute('radialT',new Float32BufferAttribute(result.radial,1));
-    geometry.setIndex(result.indices); geometry.computeVertexNormals();
+    geometry.setIndex(new Uint32BufferAttribute(result.indices,1));
     geometry.morphAttributes.position=result.poses.map(p=>new Float32BufferAttribute(p,3));
-    geometry.morphAttributes.normal=result.poses.map(p=>{
-      const temp=new BufferGeometry(); temp.setAttribute('position',new Float32BufferAttribute(p,3)); temp.setIndex(result.indices); temp.computeVertexNormals();
-      const normal=temp.getAttribute('normal'); temp.dispose(); return normal;
-    });
+    geometry.morphAttributes.normal=result.normals.map(n=>new Float32BufferAttribute(n,3));
     const previous=petals.geometry; petals.geometry=geometry; petals.updateMorphTargets(); previous.dispose();
     petals.visible=true;
     times=result.times;
-    document.body.dataset.preparing='false';
-    document.body.dataset.surfaceReport=JSON.stringify({milliseconds:Math.round(result.milliseconds),contacts:result.contacts,vertices:result.ids.length,poses:times.length});
+    document.body.dataset.preparing=event.data.complete?'false':'partial';
+    if(event.data.complete) document.body.dataset.surfaceReport=JSON.stringify({milliseconds:Math.round(result.milliseconds),contacts:result.contacts,vertices:result.ids.length,poses:times.length});
     syncUniforms();
   }
   function syncUniforms() {

@@ -50,10 +50,13 @@ function setBackdrop(tone: "black" | "gray"): void {
 const camera = new PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.01, 100);
 camera.position.set(2.0, 3.0, 6.5);
 const ortho = new OrthographicCamera(-2, 2, 2, -2, 0.01, 50);
+const HOME_POSITION = [2.0, 3.05, 5.35] as const;
+const HOME_TARGET = [0, 0.65, 0] as const;
+camera.position.set(HOME_POSITION[0], HOME_POSITION[1], HOME_POSITION[2]);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.target.set(0, -0.35, 0);
+controls.target.set(HOME_TARGET[0], HOME_TARGET[1], HOME_TARGET[2]);
 controls.autoRotate = false;
 
 function fitCamera(): void {
@@ -63,11 +66,15 @@ function fitCamera(): void {
 }
 fitCamera();
 if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) settings.motionMode = "off";
-window.addEventListener("flower-reset-view", () => {
-  camera.position.set(2.0, 3.0, 6.5);
-  controls.target.set(0, -0.35, 0);
-  studyView = "top";
-});
+/** The opening view is a free perspective orbit, so dragging turns the flower
+ * straight away. Fixed inspection views stay available under Stage. */
+function homeView(): void {
+  fitCamera();
+  camera.position.set(HOME_POSITION[0], HOME_POSITION[1], HOME_POSITION[2]);
+  controls.target.set(HOME_TARGET[0], HOME_TARGET[1], HOME_TARGET[2]);
+  studyView = null;
+}
+window.addEventListener("flower-reset-view", homeView);
 window.addEventListener('flower-photograph',()=>{
   settings.motionMode='off';
   camera.position.set(2.5,3.6,6.6);
@@ -79,7 +86,7 @@ window.addEventListener('flower-photograph',()=>{
 type StudyView = "front" | "left" | "right" | "top" | "threeQuarter" | "underneath";
 type StudyCommand = StudyView | "home";
 
-let studyView: StudyView | null = "top";
+let studyView: StudyView | null = null;
 
 function fitOrtho(): void {
   const aspect = window.innerWidth / window.innerHeight;
@@ -159,6 +166,21 @@ declare global {
 
 fitOrtho();
 window.snapFlowerView = snapFlowerView;
+
+// Inspection views render through a fixed orthographic camera, while the orbit
+// controls move the perspective one. Dragging used to change nothing on screen.
+// Starting a drag or zoom now continues in free orbit from the same direction.
+controls.addEventListener("start", () => {
+  if (studyView === null) return;
+  const focusY = studyView === "top" ? 0.2 : 0.62;
+  placeStudyView(studyView);
+  const dx = ortho.position.x, dy = ortho.position.y - focusY, dz = ortho.position.z;
+  const length = Math.hypot(dx, dy, dz) || 1;
+  const distance = 2.15 / Math.tan((camera.fov * Math.PI) / 360);
+  camera.position.set((dx / length) * distance, focusY + (dy / length) * distance, (dz / length) * distance);
+  controls.target.set(0, focusY, 0);
+  studyView = null;
+});
 
 const specimens = createSpecimens(settings);
 const flower = specimens.view;
@@ -279,20 +301,21 @@ window.addEventListener("resize", () => {
 });
 
 try {
+  // Start fetching the studio lighting before the GPU is ready, and start drawing
+  // before it arrives: the 1.6 MB HDR used to hold back the first frame.
+  const studio = new RGBELoader().loadAsync("/environments/studio.hdr");
   await renderer.init();
   document.body.dataset.backend = (renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL fallback");
   const pmrem = new PMREMGenerator(renderer);
-  try {
-    const hdr = await new RGBELoader().loadAsync("/environments/studio.hdr");
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  renderer.setAnimationLoop(frame);
+  studio.then(hdr => {
+    const room = scene.environment;
     scene.environment = pmrem.fromEquirectangular(hdr).texture;
     scene.environmentIntensity = 0.55;
     hdr.dispose();
-  } catch {
-    const room = new RoomEnvironment();
-    scene.environment = pmrem.fromScene(room, 0.04).texture;
-  }
-  pmrem.dispose();
-  renderer.setAnimationLoop(frame);
+    (room as { dispose?: () => void } | null)?.dispose?.();
+  }).catch(() => { /* Keep the room environment. */ }).finally(() => pmrem.dispose());
 } catch (error) {
   showError(error);
 }
