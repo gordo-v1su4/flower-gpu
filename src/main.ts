@@ -66,13 +66,13 @@ function fitCamera(): void {
 }
 fitCamera();
 if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) settings.motionMode = "off";
-/** The opening view is a free perspective orbit, so dragging turns the flower
- * straight away. Fixed inspection views stay available under Stage. */
+/** The opening view is the Top inspection view. Dragging from it continues in
+ * free orbit from above (see the "start" listener below). */
 function homeView(): void {
   fitCamera();
   camera.position.set(HOME_POSITION[0], HOME_POSITION[1], HOME_POSITION[2]);
   controls.target.set(HOME_TARGET[0], HOME_TARGET[1], HOME_TARGET[2]);
-  studyView = null;
+  studyView = "top";
 }
 window.addEventListener("flower-reset-view", homeView);
 window.addEventListener('flower-photograph',()=>{
@@ -86,7 +86,7 @@ window.addEventListener('flower-photograph',()=>{
 type StudyView = "front" | "left" | "right" | "top" | "threeQuarter" | "underneath";
 type StudyCommand = StudyView | "home";
 
-let studyView: StudyView | null = null;
+let studyView: StudyView | null = "top";
 
 function fitOrtho(): void {
   const aspect = window.innerWidth / window.innerHeight;

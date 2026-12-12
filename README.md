@@ -21,7 +21,7 @@ A WebGPU-capable browser is recommended. `document.body.dataset.backend` reports
 ## Controls
 
 - Select flowers directly, with Previous/Next, or the arrow keys. Specimens retain edits when switching during the current page session and never morph into other species. Reload restores the last species name, but not all parameter edits.
-- The page opens in a free perspective orbit: drag to turn the flower, scroll to zoom, and **Reset view** returns to the opening angle. **Stage → Inspection views** provides fixed orthographic Front, Side, Top, Below, and Three quarter views. Dragging or zooming in one of them continues in free orbit from the same direction. Below is useful for transmitted light, vein detail, and problematic attachments.
+- The default view is **Top**, and **Reset view** returns to it. Dragging or zooming in Top (or any inspection view) continues in free orbit from the same direction. **Stage → Inspection views** provides Front, Side, Top, Below, Three quarter, and Free orbit. Below is useful for transmitted light, vein detail, and problematic attachments.
 - **Growth** provides Closed Bud, Half Bloom, Full Bloom, and continuous Progress. Closing folds before reducing the head around its base; opening reverses this. Stem and leaves stay attached.
 - **Sway**, **Bloom**, and **Orbit** control animation; Space pauses/resumes it.
 - **Stage → Photography → Photographic camera** enables the perspective setup. Soft studio, Backlit, and Daylight have separate key, back, fill, environment, angle, and height controls. Environment adjusts HDR illumination/reflections separately from fill. Backlit follows the viewing camera as a material diagnostic, rather than representing a fixed studio lamp.
