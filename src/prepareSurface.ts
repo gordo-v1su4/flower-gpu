@@ -11,6 +11,9 @@ export const POSE_TIMES=[0,0.08,0.16,0.25,0.35,0.45,0.55,0.65,0.75,0.85,0.93,1];
  * extra work. Past this budget the per-petal grid is reduced evenly; small petals
  * keep far more vertices than they can show. */
 export const VERTEX_BUDGET=200_000;
+/** Phones get a smaller budget: the twelve-pose morph data for a full-budget
+ * dahlia is about 75 MB of float texture, more than mobile GPUs reliably allocate. */
+export const MOBILE_VERTEX_BUDGET=60_000;
 
 /** The poses either side of an open fraction, which is all a still flower needs. */
 export function bracketTimes(open:number):number[] {
@@ -38,15 +41,15 @@ export function vertexNormals(positions:Float32Array,indices:Uint32Array):Float3
   return normals;
 }
 
-export function prepareSurface(s: FlowerSettings, times:number[]=POSE_TIMES) {
+export function prepareSurface(s: FlowerSettings, times:number[]=POSE_TIMES, budget=VERTEX_BUDGET) {
   const definition=SURFACES[s.name];
   if(!definition) throw new Error(`Unknown specimen ${s.name}`);
   const evaluateSurface=evaluateSpecimenSurface;
   const started=performance.now(), roots=definition.layout(s), cache=new Map<string,number[]>();
   let rows=Math.max(12,Math.min(64,Math.round(s.segments)))+1;
   let columns=Math.max(8,Math.min(48,Math.round(s.widthSegments)))+1;
-  if(roots.length*rows*columns>VERTEX_BUDGET) {
-    const shrink=Math.sqrt(VERTEX_BUDGET/(roots.length*rows*columns));
+  if(roots.length*rows*columns>budget) {
+    const shrink=Math.sqrt(budget/(roots.length*rows*columns));
     rows=Math.max(13,Math.floor((rows-1)*shrink)+1);
     columns=Math.max(9,Math.floor((columns-1)*shrink)+1);
   }

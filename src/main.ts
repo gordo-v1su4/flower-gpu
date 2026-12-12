@@ -301,21 +301,24 @@ window.addEventListener("resize", () => {
 });
 
 try {
-  // Start fetching the studio lighting before the GPU is ready, and start drawing
-  // before it arrives: the 1.6 MB HDR used to hold back the first frame.
+  // Fetch the studio lighting while the GPU starts. The flower's petals are
+  // prepared in a worker at the same time, so this does not delay them.
   const studio = new RGBELoader().loadAsync("/environments/studio.hdr");
+  studio.catch(() => undefined);
   await renderer.init();
   document.body.dataset.backend = (renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL fallback");
   const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  renderer.setAnimationLoop(frame);
-  studio.then(hdr => {
-    const room = scene.environment;
+  try {
+    const hdr = await studio;
     scene.environment = pmrem.fromEquirectangular(hdr).texture;
     scene.environmentIntensity = 0.55;
     hdr.dispose();
-    (room as { dispose?: () => void } | null)?.dispose?.();
-  }).catch(() => { /* Keep the room environment. */ }).finally(() => pmrem.dispose());
+  } catch {
+    const room = new RoomEnvironment();
+    scene.environment = pmrem.fromScene(room, 0.04).texture;
+  }
+  pmrem.dispose();
+  renderer.setAnimationLoop(frame);
 } catch (error) {
   showError(error);
 }

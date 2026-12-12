@@ -5,16 +5,16 @@ const buffers=(result:PreparedSurface)=>[...result.poses,...result.normals].map(
 /** A still flower needs only the poses around its current open state. Those are
  * sent first so the specimen appears quickly; the full bloom range follows. */
 self.onmessage = event => {
-  const {id,settings,open}=event.data;
+  const {id,settings,open,budget}=event.data;
   try {
     const first=typeof open==='number'?bracketTimes(open):POSE_TIMES;
-    const preview=prepareSurface(settings,first);
+    const preview=prepareSurface(settings,first,budget);
     if(first.length===POSE_TIMES.length) {
       self.postMessage({id,result:preview,complete:true},{transfer:[...buffers(preview),preview.indices.buffer as ArrayBuffer]});
       return;
     }
     self.postMessage({id,result:preview,complete:false});
-    const rest=prepareSurface(settings,POSE_TIMES.filter(t=>!first.includes(t)));
+    const rest=prepareSurface(settings,POSE_TIMES.filter(t=>!first.includes(t)),budget);
     const pick=(t:number)=>{
       const i=first.indexOf(t);
       return i>=0?{pose:preview.poses[i]!,normal:preview.normals[i]!,contact:preview.contacts[i]!}
