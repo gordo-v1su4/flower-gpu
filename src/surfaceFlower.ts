@@ -17,7 +17,16 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
   petals.frustumCulled=false;
   petals.castShadow=true;
   petals.receiveShadow=true;
-  head.add(petals); mesh.add(head,anatomy.group);
+  // The early single-pose preview gets its own plain mesh. Swapping a static
+  // geometry and then a morph geometry through the same mesh left the morph
+  // targets unapplied (the closed bud showed), so the morph mesh only ever
+  // receives morph geometry, as before.
+  const preview=new Mesh(new BufferGeometry(),appearance.material);
+  preview.visible=false;
+  preview.frustumCulled=false;
+  preview.castShadow=true;
+  preview.receiveShadow=true;
+  head.add(petals,preview); mesh.add(head,anatomy.group);
   let worker=new Worker(new URL('./surface.worker.ts',import.meta.url),{type:'module'});
   let request=0, signature='', times:number[]=[], disposed=false;
   const shapeSignature=()=>JSON.stringify(Object.fromEntries(Object.entries(settings).filter(([k])=>!k.startsWith('material') && !['animation','motionMode','wireframe','closedScale'].includes(k))));
@@ -44,21 +53,20 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
       geometry.setAttribute('normal',new Float32BufferAttribute(result.normals[0]!,3));
       geometry.morphAttributes.position=result.poses.map(p=>new Float32BufferAttribute(p,3));
       geometry.morphAttributes.normal=result.normals.map(n=>new Float32BufferAttribute(n,3));
+      const previous=petals.geometry; petals.geometry=geometry; petals.updateMorphTargets(); previous.dispose();
+      times=result.times;
+      petals.visible=true;
+      const shown=preview.geometry; preview.geometry=new BufferGeometry(); preview.visible=false; shown.dispose();
+      document.body.dataset.preparing='false';
+      document.body.dataset.surfaceReport=JSON.stringify({milliseconds:Math.round(result.milliseconds),contacts:result.contacts,vertices:result.ids.length,poses:times.length});
     } else {
-      // The early preview is an ordinary static mesh at the current open state.
-      // The full pose set replaces it once every pose is ready.
       const {position,normal}=blendPreview(result);
       geometry.setAttribute('position',new Float32BufferAttribute(position,3));
       geometry.setAttribute('normal',new Float32BufferAttribute(normal,3));
+      const shown=preview.geometry; preview.geometry=geometry; shown.dispose();
+      preview.visible=true; petals.visible=false;
+      document.body.dataset.preparing='partial';
     }
-    const previous=petals.geometry; petals.geometry=geometry;
-    if(event.data.complete) petals.updateMorphTargets();
-    else { (petals as {morphTargetInfluences?:number[]}).morphTargetInfluences=undefined; }
-    previous.dispose();
-    petals.visible=true;
-    times=event.data.complete?result.times:[];
-    document.body.dataset.preparing=event.data.complete?'false':'partial';
-    if(event.data.complete) document.body.dataset.surfaceReport=JSON.stringify({milliseconds:Math.round(result.milliseconds),contacts:result.contacts,vertices:result.ids.length,poses:times.length});
     syncUniforms();
   }
   function blendPreview(result:PreparedSurface) {
@@ -76,11 +84,11 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
     prepare();
     const state=bloomState(settings.animation/10,settings.closedScale);
     head.scale.setScalar(state.scale); anatomy.head.scale.setScalar(state.scale); anatomy.setBloom(state.open);
-    if(times.length) {
+    if(times.length && petals.morphTargetInfluences) {
       const end=times.findIndex(t=>t>=state.open);
       const hi=end<0?times.length-1:end, lo=Math.max(0,hi-1);
       const t=hi===lo?0:(state.open-times[lo]!)/(times[hi]!-times[lo]!);
-      if(petals.morphTargetInfluences) {
+      {
         petals.morphTargetInfluences.fill(0);
         petals.morphTargetInfluences[lo]=1-t; petals.morphTargetInfluences[hi]!+=t;
       }
