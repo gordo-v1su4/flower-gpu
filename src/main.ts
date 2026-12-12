@@ -50,13 +50,10 @@ function setBackdrop(tone: "black" | "gray"): void {
 const camera = new PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.01, 100);
 camera.position.set(2.0, 3.0, 6.5);
 const ortho = new OrthographicCamera(-2, 2, 2, -2, 0.01, 50);
-const HOME_POSITION = [2.0, 3.05, 5.35] as const;
-const HOME_TARGET = [0, 0.65, 0] as const;
-camera.position.set(HOME_POSITION[0], HOME_POSITION[1], HOME_POSITION[2]);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
-controls.target.set(HOME_TARGET[0], HOME_TARGET[1], HOME_TARGET[2]);
+controls.target.set(0, -0.35, 0);
 controls.autoRotate = false;
 
 function fitCamera(): void {
@@ -66,15 +63,11 @@ function fitCamera(): void {
 }
 fitCamera();
 if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) settings.motionMode = "off";
-/** The opening view is the Top inspection view. Dragging from it continues in
- * free orbit from above (see the "start" listener below). */
-function homeView(): void {
-  fitCamera();
-  camera.position.set(HOME_POSITION[0], HOME_POSITION[1], HOME_POSITION[2]);
-  controls.target.set(HOME_TARGET[0], HOME_TARGET[1], HOME_TARGET[2]);
+window.addEventListener("flower-reset-view", () => {
+  camera.position.set(2.0, 3.0, 6.5);
+  controls.target.set(0, -0.35, 0);
   studyView = "top";
-}
-window.addEventListener("flower-reset-view", homeView);
+});
 window.addEventListener('flower-photograph',()=>{
   settings.motionMode='off';
   camera.position.set(2.5,3.6,6.6);
@@ -166,21 +159,6 @@ declare global {
 
 fitOrtho();
 window.snapFlowerView = snapFlowerView;
-
-// Inspection views render through a fixed orthographic camera, while the orbit
-// controls move the perspective one. Dragging used to change nothing on screen.
-// Starting a drag or zoom now continues in free orbit from the same direction.
-controls.addEventListener("start", () => {
-  if (studyView === null) return;
-  const focusY = studyView === "top" ? 0.2 : 0.62;
-  placeStudyView(studyView);
-  const dx = ortho.position.x, dy = ortho.position.y - focusY, dz = ortho.position.z;
-  const length = Math.hypot(dx, dy, dz) || 1;
-  const distance = 2.15 / Math.tan((camera.fov * Math.PI) / 360);
-  camera.position.set((dx / length) * distance, focusY + (dy / length) * distance, (dz / length) * distance);
-  controls.target.set(0, focusY, 0);
-  studyView = null;
-});
 
 const specimens = createSpecimens(settings);
 const flower = specimens.view;
@@ -301,15 +279,11 @@ window.addEventListener("resize", () => {
 });
 
 try {
-  // Fetch the studio lighting while the GPU starts. The flower's petals are
-  // prepared in a worker at the same time, so this does not delay them.
-  const studio = new RGBELoader().loadAsync("/environments/studio.hdr");
-  studio.catch(() => undefined);
   await renderer.init();
   document.body.dataset.backend = (renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL fallback");
   const pmrem = new PMREMGenerator(renderer);
   try {
-    const hdr = await studio;
+    const hdr = await new RGBELoader().loadAsync("/environments/studio.hdr");
     scene.environment = pmrem.fromEquirectangular(hdr).texture;
     scene.environmentIntensity = 0.55;
     hdr.dispose();

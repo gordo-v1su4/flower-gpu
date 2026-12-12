@@ -233,7 +233,7 @@ export function createPanel(
   photo.add(photoSettings,"enabled").name("Photographic camera").onChange((enabled:boolean)=>{
     photographic.value=enabled?1:0;
     if(enabled) window.dispatchEvent(new CustomEvent('flower-photograph'));
-    else window.dispatchEvent(new CustomEvent('flower-reset-view'));
+    else window.snapFlowerView('top');
   });
   photo.add(photoSettings,"depthOfField").name("Depth of field").onChange(()=>window.snapFlowerView("home"));
   photo.add(photoSettings,"exposure",0.4,1.8,0.01).name("Exposure");

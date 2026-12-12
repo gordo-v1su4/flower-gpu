@@ -70,20 +70,11 @@ function patch(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,o:Patch,
   return [lx*Math.cos(azimuth)+lz*Math.sin(azimuth),ly,lz*Math.cos(azimuth)-lx*Math.sin(azimuth)];
 }
 
-// Species defaults are constant per name. The peony evaluator runs millions of
-// times while preparing poses, so it reads one shared copy instead of rebuilding it.
-const baseShapes=new Map<string,ReturnType<typeof shapeFor>>();
-function baseShape(name:string) {
-  let shape=baseShapes.get(name);
-  if(!shape) { shape=shapeFor(name); baseShapes.set(name,shape); }
-  return shape;
-}
-
 // Nested spheres tangent at a common bottom pivot. Changing shell radius scales
 // the complete petal from that pivot, rather than translating equal-size sheets.
 // Within each shell, angular slots stay disjoint; alternating shells fill gaps.
 const peony:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p)=>{
-  const q=u*2-1,base=baseShape(s.name),bloom=smooth(p);
+  const q=u*2-1,base=shapeFor(s.name),bloom=smooth(p);
   const layer=a.ring/15;
   const radialGrowth=Math.expm1(layer*1.1)/Math.expm1(1.1);
   const shell=s.length*(0.37+0.37*radialGrowth+Math.sin(a.id*9.17+s.variationSeed)*s.petalRandomness*0.065);
