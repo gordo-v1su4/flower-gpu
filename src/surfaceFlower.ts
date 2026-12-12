@@ -6,10 +6,29 @@ import { createSurfaceMaterial } from "./petalMaterial";
 import { createAnatomy } from "./anatomy";
 import { bloomState } from "./bloom";
 
-/** Touch-first devices (phones, tablets) get the smaller mesh budget. */
-function vertexBudget() {
-  const phone=typeof matchMedia==='function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width,screen.height)<900;
-  return phone?MOBILE_VERTEX_BUDGET:VERTEX_BUDGET;
+/** Phones (or `?mobile` in the address, for testing on a computer) get the smaller
+ * mesh and blend the bloom poses on the CPU instead of using GPU morph targets. */
+const PHONE=(()=>{
+  try { if(new URLSearchParams(location.search).has('mobile')) return true; } catch { /* no location */ }
+  return typeof matchMedia==='function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width,screen.height)<900;
+})();
+function vertexBudget() { return PHONE?MOBILE_VERTEX_BUDGET:VERTEX_BUDGET; }
+if(typeof document!=='undefined') document.body.dataset.petalPath=PHONE?'cpu-blend':'morph';
+
+type Blend={poses:Float32Array[];normals:Float32Array[];position:Float32Array;normal:Float32Array;
+  positionAttribute:Float32BufferAttribute;normalAttribute:Float32BufferAttribute;key:string};
+
+function blendInto(b:Blend,lo:number,hi:number,t:number) {
+  const key=`${lo}:${hi}:${t.toFixed(4)}`;
+  if(b.key===key) return;
+  b.key=key;
+  const p0=b.poses[lo]!,p1=b.poses[hi]!,n0=b.normals[lo]!,n1=b.normals[hi]!,s=1-t;
+  for(let i=0;i<b.position.length;i++) {
+    b.position[i]=p0[i]!*s+p1[i]!*t;
+    b.normal[i]=n0[i]!*s+n1[i]!*t;
+  }
+  (b.positionAttribute as unknown as {needsUpdate:boolean}).needsUpdate=true;
+  (b.normalAttribute as unknown as {needsUpdate:boolean}).needsUpdate=true;
 }
 
 export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
@@ -25,7 +44,7 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
   petals.receiveShadow=true;
   head.add(petals); mesh.add(head,anatomy.group);
   let worker=new Worker(new URL('./surface.worker.ts',import.meta.url),{type:'module'});
-  let request=0, signature='', times:number[]=[], disposed=false;
+  let request=0, signature='', times:number[]=[], disposed=false, blend:Blend|null=null;
   const shapeSignature=()=>JSON.stringify(Object.fromEntries(Object.entries(settings).filter(([k])=>!k.startsWith('material') && !['animation','motionMode','wireframe','closedScale'].includes(k))));
   function prepare() {
     const next=shapeSignature(); if(signature===next) return;
@@ -45,21 +64,30 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
     geometry.setAttribute('petalId',new Float32BufferAttribute(result.ids,1));
     geometry.setAttribute('radialT',new Float32BufferAttribute(result.radial,1));
     geometry.setIndex(new Uint32BufferAttribute(result.indices,1));
-    if(event.data.complete) {
+    blend=null;
+    if(event.data.complete && !PHONE) {
       geometry.setAttribute('position',new Float32BufferAttribute(result.poses[0]!,3));
       geometry.setAttribute('normal',new Float32BufferAttribute(result.normals[0]!,3));
       geometry.morphAttributes.position=result.poses.map(p=>new Float32BufferAttribute(p,3));
       geometry.morphAttributes.normal=result.normals.map(n=>new Float32BufferAttribute(n,3));
+    } else if(event.data.complete) {
+      // Phones: a plain mesh whose vertices are blended between the two nearest
+      // poses whenever the bloom state changes. Mobile GPUs failed to show the
+      // morph-target version of the bloom.
+      const position=new Float32Array(result.poses[0]!), normal=new Float32Array(result.normals[0]!);
+      const positionAttribute=new Float32BufferAttribute(position,3), normalAttribute=new Float32BufferAttribute(normal,3);
+      geometry.setAttribute('position',positionAttribute);
+      geometry.setAttribute('normal',normalAttribute);
+      blend={poses:result.poses,normals:result.normals,position,normal,positionAttribute,normalAttribute,key:''};
     } else {
       // The early preview is an ordinary static mesh at the current open state.
-      // The morph set (the path the renderer has always used) replaces it once
-      // every pose is ready.
+      // The full pose set replaces it once every pose is ready.
       const {position,normal}=blendPreview(result);
       geometry.setAttribute('position',new Float32BufferAttribute(position,3));
       geometry.setAttribute('normal',new Float32BufferAttribute(normal,3));
     }
     const previous=petals.geometry; petals.geometry=geometry;
-    if(event.data.complete) petals.updateMorphTargets();
+    if(event.data.complete && !PHONE) petals.updateMorphTargets();
     else { (petals as {morphTargetInfluences?:number[]}).morphTargetInfluences=undefined; }
     previous.dispose();
     petals.visible=true;
@@ -83,12 +111,15 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
     prepare();
     const state=bloomState(settings.animation/10,settings.closedScale);
     head.scale.setScalar(state.scale); anatomy.head.scale.setScalar(state.scale); anatomy.setBloom(state.open);
-    if(times.length && petals.morphTargetInfluences) {
+    if(times.length) {
       const end=times.findIndex(t=>t>=state.open);
       const hi=end<0?times.length-1:end, lo=Math.max(0,hi-1);
       const t=hi===lo?0:(state.open-times[lo]!)/(times[hi]!-times[lo]!);
-      petals.morphTargetInfluences!.fill(0);
-      petals.morphTargetInfluences![lo]=1-t; petals.morphTargetInfluences![hi]+=t;
+      if(blend) blendInto(blend,lo,hi,t);
+      else if(petals.morphTargetInfluences) {
+        petals.morphTargetInfluences.fill(0);
+        petals.morphTargetInfluences[lo]=1-t; petals.morphTargetInfluences[hi]!+=t;
+      }
     }
   }
   syncUniforms();
