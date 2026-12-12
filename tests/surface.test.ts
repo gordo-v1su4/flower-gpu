@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
 import { SURFACES, evaluateSpecimenSurface, attachmentSocket } from "../src/speciesSurfaces";
 import { triangleContact, relaxContacts } from "../src/contacts";
+import { bracketTimes } from "../src/prepareSurface";
 import { edgeSample } from "../src/petalMesh";
 import { attachments } from "../src/surface";
 import { createSettings, assignPreset } from "../src/settings";
@@ -111,4 +112,10 @@ test('default dahlia layers remain staggered with organic angular variation',()=
       expect(nearest).toBeLessThan(spacing*0.7);
     }
   }
+});
+
+test('a still flower needs only the poses around its open state',()=>{
+  expect(bracketTimes(1)).toEqual([1]);
+  expect(bracketTimes(0)).toEqual([0]);
+  expect(bracketTimes(0.3)).toEqual([0.25,0.35]);
 });

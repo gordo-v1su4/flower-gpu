@@ -3,7 +3,36 @@ import { relaxContacts } from "./contacts";
 import { edgeSample } from "./petalMesh";
 import type { FlowerSettings } from "./settings";
 
-export function prepareSurface(s: FlowerSettings) {
+/** Every morph pose the bloom interpolates between, from closed (0) to open (1). */
+export const POSE_TIMES=[0,0.08,0.16,0.25,0.35,0.45,0.55,0.65,0.75,0.85,0.93,1];
+
+/** The poses either side of an open fraction, which is all a still flower needs. */
+export function bracketTimes(open:number):number[] {
+  const end=POSE_TIMES.findIndex(t=>t>=open);
+  const hi=end<0?POSE_TIMES.length-1:end, lo=Math.max(0,hi-1);
+  return POSE_TIMES[hi]===open||hi===lo?[POSE_TIMES[hi]!]:[POSE_TIMES[lo]!,POSE_TIMES[hi]!];
+}
+
+/** Area-weighted vertex normals, matching BufferGeometry.computeVertexNormals. */
+export function vertexNormals(positions:Float32Array,indices:Uint32Array):Float32Array {
+  const normals=new Float32Array(positions.length);
+  for(let i=0;i<indices.length;i+=3) {
+    const a=indices[i]!*3,b=indices[i+1]!*3,c=indices[i+2]!*3;
+    const cbx=positions[c]!-positions[b]!,cby=positions[c+1]!-positions[b+1]!,cbz=positions[c+2]!-positions[b+2]!;
+    const abx=positions[a]!-positions[b]!,aby=positions[a+1]!-positions[b+1]!,abz=positions[a+2]!-positions[b+2]!;
+    const nx=cby*abz-cbz*aby,ny=cbz*abx-cbx*abz,nz=cbx*aby-cby*abx;
+    normals[a]+=nx;normals[a+1]+=ny;normals[a+2]+=nz;
+    normals[b]+=nx;normals[b+1]+=ny;normals[b+2]+=nz;
+    normals[c]+=nx;normals[c+1]+=ny;normals[c+2]+=nz;
+  }
+  for(let i=0;i<normals.length;i+=3) {
+    const length=Math.hypot(normals[i]!,normals[i+1]!,normals[i+2]!)||1;
+    normals[i]/=length;normals[i+1]/=length;normals[i+2]/=length;
+  }
+  return normals;
+}
+
+export function prepareSurface(s: FlowerSettings, times:number[]=POSE_TIMES) {
   const definition=SURFACES[s.name];
   if(!definition) throw new Error(`Unknown specimen ${s.name}`);
   const evaluateSurface=evaluateSpecimenSurface;
@@ -23,8 +52,8 @@ export function prepareSurface(s: FlowerSettings) {
   for(const a of roots) for(let row=0;row<rows;row++) for(let col=0;col<columns;col++) {
     uv.push(edgeSample(col/(columns-1)),edgeSample(row/(rows-1))); ids.push(a.id/roots.length); radial.push(a.t);
   }
-  const poses:Float32Array[]=[], contacts:number[]=[];
-  const times=[0,0.08,0.16,0.25,0.35,0.45,0.55,0.65,0.75,0.85,0.93,1];
+  const poses:Float32Array[]=[], normals:Float32Array[]=[], contacts:number[]=[];
+  const triangles=new Uint32Array(indices);
   // Contact cage is sampled from the same surface. Render tessellation can grow
   // independently; interpolate its bounded corrections onto the dense mesh.
   const cr=17,cc=9,ci=gridIndices(cr,cc);
@@ -51,8 +80,8 @@ export function prepareSurface(s: FlowerSettings) {
         positions[offset++]=point[k]!+correction;
       }
     }
-    contacts.push(report.contacts); poses.push(positions);
+    contacts.push(report.contacts); poses.push(positions); normals.push(vertexNormals(positions,triangles));
   }
-  return {poses,times,uv:new Float32Array(uv),ids:new Float32Array(ids),radial:new Float32Array(radial),indices,contacts,milliseconds:performance.now()-started};
+  return {poses,normals,times:[...times],uv:new Float32Array(uv),ids:new Float32Array(ids),radial:new Float32Array(radial),indices:triangles,contacts,milliseconds:performance.now()-started};
 }
 export type PreparedSurface=ReturnType<typeof prepareSurface>;
