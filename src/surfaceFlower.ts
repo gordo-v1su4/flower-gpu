@@ -74,8 +74,9 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
       // Phones: a plain mesh whose vertices are blended between the two nearest
       // poses whenever the bloom state changes. Mobile GPUs failed to show the
       // morph-target version of the bloom.
-      const position=new Float32Array(result.poses[0]!), normal=new Float32Array(result.normals[0]!);
-      const positionAttribute=new Float32BufferAttribute(position,3), normalAttribute=new Float32BufferAttribute(normal,3);
+      // Float32BufferAttribute copies its input, so blend into the attribute's own array.
+      const positionAttribute=new Float32BufferAttribute(result.poses[0]!,3), normalAttribute=new Float32BufferAttribute(result.normals[0]!,3);
+      const position=(positionAttribute as unknown as {array:Float32Array}).array, normal=(normalAttribute as unknown as {array:Float32Array}).array;
       geometry.setAttribute('position',positionAttribute);
       geometry.setAttribute('normal',normalAttribute);
       blend={poses:result.poses,normals:result.normals,position,normal,positionAttribute,normalAttribute,key:''};
