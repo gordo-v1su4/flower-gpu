@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Mesh, SphereGeometry, MeshPhysicalNodeMaterial } from "three/webgpu";
+import { BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute, Mesh, SphereGeometry, MeshPhysicalNodeMaterial } from "three/webgpu";
 import type { FlowerView } from "./flowerMaterial";
 import type { FlowerSettings } from "./settings";
 import type { PreparedSurface } from "./prepareSurface";
@@ -28,13 +28,13 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
     signature=next; document.body.dataset.preparing='true';
     if(request) {worker.terminate(); worker=new Worker(new URL('./surface.worker.ts',import.meta.url),{type:'module'});}
     worker.onmessage=receive;
-    worker.postMessage({id:++request,settings:{...settings}});
+    worker.postMessage({id:++request,settings:{...settings},open:bloomState(settings.animation/10,settings.closedScale).open});
   }
   function receive(event: MessageEvent) {
     if(disposed || event.data.id!==request) return;
     if(event.data.error) { console.error(event.data.error); document.body.dataset.preparing='error'; return; }
     const preview=event.data.preview;
-    if (preview && (petals.visible || settings.animation !== 10)) return;
+    if (preview && petals.visible) return;
     const result=event.data.result as PreparedSurface;
     const data=preview ?? result;
     const geometry=new BufferGeometry();
@@ -42,9 +42,9 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
     geometry.setAttribute('uv',new Float32BufferAttribute(data.uv,2));
     geometry.setAttribute('petalId',new Float32BufferAttribute(data.ids,1));
     geometry.setAttribute('radialT',new Float32BufferAttribute(data.radial,1));
-    geometry.setIndex(data.indices);
+    geometry.setIndex(new Uint32BufferAttribute(data.indices,1));
     if (preview) {
-      geometry.computeVertexNormals();
+      geometry.setAttribute('normal',new Float32BufferAttribute(preview.normal,3));
       petals.geometry.dispose();
       petals.geometry=geometry;
       petals.visible=true;
@@ -53,7 +53,7 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
     }
     geometry.morphTargetsRelative = true;
     geometry.morphAttributes.position=result.poses.slice(0,-1).map(p=>new Float32BufferAttribute(p,3));
-    const normals = event.data.normals as Float32Array[];
+    const normals = result.normals;
     geometry.morphAttributes.normal = normals.slice(0,-1).map(n => new Float32BufferAttribute(n, 3));
     geometry.setAttribute('normal',new Float32BufferAttribute(normals.at(-1)!,3));
     // A static preview and a morph mesh require different vertex pipelines.

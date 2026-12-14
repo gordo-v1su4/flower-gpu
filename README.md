@@ -71,7 +71,7 @@ The older `flowerMaterial.ts`/`place.ts` path remains as legacy/reference code; 
 3. **Rose profile and edges.** The higher central spiral and rolled guard petals are procedural. Large curve edits can still produce angular rims.
 4. **Material approximation.** The renderer approximates scattering and thin tissue with shading and opacity. Draw order favors the top view. Strong backlighting can wash out pigment and some overlapping petals can look too opaque from below.
 5. **Botanical refinement.** Peony layer repetition, dahlia center packing, chrysanthemum irregularity and passionflower filament clearance remain areas for review.
-6. **Preparation cost.** Dense flowers show the open pose first while a worker prepares the remaining poses and normals. Wind and orbit can run during this preview. Bloom playback starts when all poses are ready. High segment counts and repeated edits can still take several seconds and substantial memory.
+6. **Preparation cost.** A worker prepares the current bloom state first and sends a static preview with normals while it builds the other poses. Wind and orbit continue during preparation. High segment counts and repeated edits can still take several seconds and substantial memory.
 7. **Asset provenance.** This project generates the petal maps. The inherited `public/environments/studio.hdr` predates this rebuild. Establish the source and license before reusing the asset outside this project.
 8. **Framing.** Fixed inspection framing can let large blooms extend behind the controls panel.
 

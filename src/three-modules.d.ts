@@ -48,7 +48,7 @@ declare module "three/webgpu" {
     morphAttributes: { position?: Float32BufferAttribute[]; normal?: Float32BufferAttribute[] };
     getAttribute(name: string): Float32BufferAttribute;
     setAttribute(name: string, attribute: Float32BufferAttribute | InterleavedBufferAttribute): this;
-    setIndex(index: number[]): this;
+    setIndex(index: number[] | Uint32BufferAttribute): this;
     computeVertexNormals(): void;
     dispose(): void;
   }
@@ -87,6 +87,9 @@ declare module "three/webgpu" {
   export class Float32BufferAttribute {
     array: Float32Array;
     constructor(array: number[] | Float32Array, itemSize: number);
+  }
+  export class Uint32BufferAttribute {
+    constructor(array: number[] | Uint32Array, itemSize: number);
   }
   export class InstancedBufferAttribute extends Float32BufferAttribute {
     constructor(array: Float32Array, itemSize: number);
@@ -328,8 +331,9 @@ declare module "three/addons/controls/OrbitControls.js" {
     enableDamping: boolean;
     dampingFactor: number;
     autoRotate: boolean;
-    target: { set(x: number, y: number, z: number): void };
+    target: { x: number; y: number; z: number; set(x: number, y: number, z: number): void };
     update(deltaTime?: number): void;
+    addEventListener(type: "start" | "change" | "end", listener: () => void): void;
   }
 }
 declare module "three/addons/tsl/display/DepthOfFieldNode.js" {
