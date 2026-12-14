@@ -1,21 +1,87 @@
-import { Color, CylinderGeometry, Group, InstancedMesh, Mesh, MeshPhysicalNodeMaterial, Object3D, SphereGeometry } from "three/webgpu";
+import { Color, CylinderGeometry, Group, InstancedMesh, Mesh, MeshPhysicalNodeMaterial, Object3D, SphereGeometry, TorusGeometry } from "three/webgpu";
 
 const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 const matte = (color: string) => new MeshPhysicalNodeMaterial({color, roughness: 0.85});
 
-function florets(radius: number, count: number, sunflower: boolean) {
+/** The center is one continuous spiral. The younger buds towards the
+ * middle are still closed, while those at the rim open into tiny cups. */
+function sunflowerDisk() {
+  const group=new Group();
+  const radius=0.748, count=1680, closed=690;
+  const base=new Mesh(new SphereGeometry(radius,64,20),matte("#301711"));
+  base.position.y=0.105;
+  base.scale.y=0.285;
+  const florets=new InstancedMesh(new SphereGeometry(1,7,5),matte("#ffffff"),count);
+  const tips=new InstancedMesh(new CylinderGeometry(0.004,0.011,0.014,5),matte("#ffffff"),closed);
+  const cups=new InstancedMesh(new TorusGeometry(0.011,0.0037,4,7),matte("#ffffff"),count-closed);
+  const pollen=new InstancedMesh(new SphereGeometry(1,5,4),matte("#ffffff"),count-closed);
+  const bud=new Color("#69572a"), husk=new Color("#261213");
+  const rim=new Color("#573127"), dust=new Color("#ffd667");
+  const ochre=new Color("#ae7751");
+  // Independent, repeatable imperfections avoid beats against the golden
+  // angle. Keep the center precise and increase variation towards the rim.
+  let state=7319;
+  const random=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+  const color=new Color(), part=new Object3D();
+  for(let i=0;i<count;i++) {
+    const t=Math.sqrt((i+0.5)/count);
+    const fringe=Math.max(0,Math.min(1,(t-0.49)/0.23));
+    const angle=i*goldenAngle+fringe*(random()-0.5)*0.026;
+    const distance=radius*t+fringe*(random()-0.5)*0.016;
+    const x=Math.sin(angle), z=Math.cos(angle);
+    const tilt=t**3*0.74+fringe*(random()-0.5)*0.36;
+    const h=0.105+radius*0.285*Math.sqrt(1-t*t);
+    const length=0.022+t**5*0.019+(random()-0.5)*(0.004+0.015*fringe);
+    const spread=0.011+Math.min(1,t*3)*0.005+fringe*(random()-0.5)*0.005;
+    part.rotation.set(tilt,angle,0,"YXZ");
+    part.position.set(x*distance,h,z*distance);
+    part.scale.set(spread,length,spread);
+    part.updateMatrix();
+    florets.setMatrixAt(i,part.matrix);
+    color.set("#69572a").lerp(husk,Math.min(1,t*2.7)).lerp(rim,random()*t**3);
+    florets.setColorAt(i,color);
+    const reach=distance+length*Math.sin(tilt);
+    const height=h+length*Math.cos(tilt);
+    part.position.set(x*reach,height,z*reach);
+    if (i<closed) {
+      part.scale.set(1,0.9+random()*0.2,1);
+      part.updateMatrix();
+      tips.setMatrixAt(i,part.matrix);
+      color.set("#a59c3b").lerp(bud,Math.min(1,t*2.6)).lerp(husk,t*0.84);
+      tips.setColorAt(i,color);
+    } else {
+      const index=i-closed;
+      const opening=0.72+random()*0.48;
+      part.rotation.set(tilt-Math.PI/2,angle,random()*Math.PI,"YXZ");
+      part.scale.set(opening,opening*(0.82+0.26*random()),1);
+      part.updateMatrix();
+      cups.setMatrixAt(index,part.matrix);
+      color.set("#563027").lerp(ochre,random()**2);
+      cups.setColorAt(index,color);
+      const size=0.002+0.005*random();
+      part.position.set(x*reach+0.009*Math.sin(i),height+0.006,z*reach+0.009*Math.cos(i));
+      part.scale.set(size,size,size*1.5);
+      part.updateMatrix();
+      pollen.setMatrixAt(index,part.matrix);
+      color.set("#996945").lerp(dust,random()**3);
+      pollen.setColorAt(index,color);
+    }
+  }
+  group.add(base,florets,tips,cups,pollen);
+  return group;
+}
+
+function florets(radius: number, count: number) {
   const group = new Group();
   const height = radius * 0.39;
-  const disk = new Mesh(new SphereGeometry(radius, 48, 20), matte(sunflower ? "#341809" : "#c36900"));
+  const disk = new Mesh(new SphereGeometry(radius, 48, 20), matte("#c36900"));
   disk.scale.y = height / radius;
   disk.position.y = 0.084;
   const seeds = new InstancedMesh(new SphereGeometry(1, 7, 5), matte("#ffffff"), count);
   const tips = new InstancedMesh(new CylinderGeometry(0.56, 1, 1, 6), matte("#ffffff"), count);
   const part = new Object3D();
   const size = radius / Math.sqrt(count);
-  const palette = (sunflower
-    ? ["#58351b", "#372217", "#7e4716", "#bd620a", "#f39a13"]
-    : ["#d17b00", "#eda002", "#ffbd07", "#ffcf26", "#ffde54"]).map(hex => new Color(hex));
+  const palette = ["#d17b00", "#eda002", "#ffbd07", "#ffcf26", "#ffde54"].map(hex => new Color(hex));
   for (let i = 0; i < count; i++) {
     const t = Math.sqrt((i + 0.5) / count), theta = i * goldenAngle;
     const x = Math.sin(theta), z = Math.cos(theta);
@@ -132,8 +198,8 @@ export function createFlowerCenter(name: string) {
     case "BlueAnemone": return anemoneCenter();
     case "FieldPoppy": return poppyCenter();
     case "SacredLotus": return lotusCenter();
-    case "Sunflower": return florets(0.64, 1080, true);
-    case "OxeyeDaisy": return florets(0.36, 398, false);
-    case "GardenCosmos": return florets(0.235, 128, false);
+    case "Sunflower": return sunflowerDisk();
+    case "OxeyeDaisy": return florets(0.36, 398);
+    case "GardenCosmos": return florets(0.235, 128);
   }
 }

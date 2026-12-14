@@ -33,7 +33,7 @@ const DESCRIPTIONS: Record<string, string> = {
   CopperRose: "Copper-toned petals wrap a raised heart in an elegant spiral whorl.",
   FieldPoppy: "Four crinkled scarlet petals open in pairs around a green capsule and dark stamens.",
   OxeyeDaisy: "Two staggered rows of white rays surround a dome of golden florets.",
-  Sunflower: "Golden rays frame a broad disk of interlocking seed spirals.",
+  Sunflower: "Two rows of pointed yellow petals surround a dark spiral of florets dusted with pollen.",
   GardenCosmos: "Eight fluted pink petals with notched tips fan out from a small golden center.",
 };
 
@@ -89,7 +89,7 @@ export function createPanel(
       updateForm();
       updateInterface();
     }
-    if (key === "materialColorTop" || key === "materialTipColor" || key === "materialColorBottom") paintAccent();
+    if (key === "materialColorTop" || key === "materialTipColor") paintAccent();
     if (key) writeUniform(key);
     switch (kind) {
       case "mesh":
@@ -140,11 +140,10 @@ export function createPanel(
 
   const paintAccent = (): void => {
     // The stripe and rim carry the strongest pigment on pale flowers.
-    const topWeight = settings.name==="StargazerLily" ? 28 : settings.name==="SacredLotus" ? 40 : 83;
+    const topWeight = settings.name === "StargazerLily" ? 28 : settings.name === "SacredLotus" ? 40 : 83;
     const petal = `color-mix(in srgb, ${settings.materialColorTop} ${topWeight}%, ${settings.materialTipColor})`;
-    const root = document.documentElement.style;
-    root.setProperty("--accent", `color-mix(in srgb, ${petal} ${backdrop==="gray" ? 48 : 65}%, white)`);
-    root.setProperty("--accent-deep", settings.materialColorBottom);
+    const pigment = backdrop === "gray" ? 48 : settings.name === "Sunflower" ? 87 : 65;
+    document.documentElement.style.setProperty("--accent", `color-mix(in srgb, ${petal} ${pigment}%, white)`);
   };
 
   const chooseBackdrop = (tone: BackdropName): void => {
@@ -270,8 +269,10 @@ export function createPanel(
     const preset = PRESETS.find(p => p.name === settings.name)!;
     const fixed = fixedCount(settings.name);
     count.disable(fixed).name(fixed ? "Petal count (fixed)" : "Petal count");
-    count.min(Math.max(4,Math.floor(preset.instanceCount * 0.4)))
-      .max(Math.min(300,preset.instanceCount * 2)).step(settings.name==="GardenCosmos" ? 2 : 1);
+    const paired = settings.name==="GardenCosmos" || settings.name==="Sunflower";
+    const step = paired ? 2 : 1;
+    count.min(Math.max(4,step*Math.floor(preset.instanceCount * 0.4/step)))
+      .max(Math.min(300,preset.instanceCount * 2)).step(step);
     form.current = FORMS.find(value => {
       const base = formFor(preset,value);
       return settings.instanceCount === base.instanceCount && settings.length === base.length && settings.width === base.width;

@@ -31,7 +31,7 @@ function radialLayout(s:FlowerSettings):Attachment[] {
   return result;
 }
 
-type Patch={width:number;length:number;curveT?:number;wrap?:number;ruffle?:number;cup?:number;delay?:number;scallop?:boolean};
+type Patch={width:number;length:number;curveT?:number;wrap?:number;ruffle?:number;cup?:number;delay?:number;scallop?:boolean;blade?:number};
 /** Shared optional patch primitive. Species choose their layout, proportions,
  * families and articulation separately; no matching topology between specimens. */
 function patch(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,o:Patch,cache?:Map<string,number[]>):Point {
@@ -46,7 +46,7 @@ function patch(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,o:Patch,
   const length=s.length*a.scale*a.length*o.length;
   const width=s.width*a.scale*a.width*o.width;
   const base=mix(s.baseWidth,1,smooth(v/0.25));
-  const shape=o.scallop ? Math.sin(v*Math.PI*0.5)**0.65*(1-0.16*smooth((v-0.65)/0.35)) : outline(s.petalProfile,v);
+  const shape=o.blade ?? (o.scallop ? Math.sin(v*Math.PI*0.5)**0.65*(1-0.16*smooth((v-0.65)/0.35)) : outline(s.petalProfile,v));
   const edgeVariation=o.scallop?1+0.018*Math.sin(v*5+signed*3):ruffle(s.petalProfile,v,signed);
   // Each cupped peony petal occupies one angular slot. Unbounded rectangular
   // sheets wrapped around the small inner radius folded across their neighbors.
@@ -118,20 +118,13 @@ const peony:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p)=>{
 function meadowLayout(s: FlowerSettings) {
   const rows = radialLayout(s);
   const count = rows.length;
-  const short = s.name === "Sunflower" ? Math.round(count / 4) : 0;
-  const inner = s.name === "GardenCosmos" ? count : Math.ceil((count - short) / 2);
+  const inner = s.name === "GardenCosmos" ? count : Math.ceil(count / 2);
   for (const a of rows) {
-    const index = a.id - short;
-    const outer = index >= inner;
-    a.ring = index < 0 ? 0 : (short ? 1 : 0) + Number(outer);
-    a.count = index < 0 ? short : outer ? count - short - inner : inner;
-    a.t = inner === count ? 0.5 : a.ring / (short ? 2 : 1);
-    const slot = index < 0 ? a.id + 0.25 : outer ? index - inner + 0.5 : index;
-    if (index < 0) {
-      // Short, cupped rays just clear the central disk.
-      a.length *= 0.44;
-      a.width *= 0.51;
-    }
+    const outer = a.id >= inner;
+    a.ring = Number(outer);
+    a.count = outer ? count - inner : inner;
+    a.t = inner === count ? 0.5 : a.ring;
+    const slot = outer ? a.id - inner + 0.5 : a.id;
     a.angle = 0.32 + slot * Math.PI * 2 / a.count + Math.sin(a.id * 5.7 + s.variationSeed) * s.angularJitter;
     a.radius = s.phyllotaxisStartRadius + s.radialSpan * a.t;
     a.height = s.indexYOffset + cubic(HEIGHT_KEYS.map(k => s[k]), a.t);
@@ -139,19 +132,41 @@ function meadowLayout(s: FlowerSettings) {
   return rows;
 }
 
+/** Full-length staggered rays with a broad shoulder, tapered tip and
+ * shallow longitudinal folds. The two rows clear each other in height. */
+const sunflower: SurfaceDefinition = {
+  layout: meadowLayout,
+  evaluate(s,a,u,v,p,cache) {
+    const q = u*2-1, phase = a.id*7.19+s.variationSeed;
+    const front = a.ring===0;
+    const blade = s.petalProfile==="pointed"
+      ? Math.sin(Math.PI*v**1.71)**0.92
+      : outline(s.petalProfile,v);
+    const point = patch(s,a,u,v,p,{
+      blade, width:front?1:0.94, length:front?0.994:0.977,
+      cup:0.28, delay:0,
+    },cache);
+    const crease = Math.cos(q*9.3+0.38*Math.sin(v*5+phase));
+    const bend = v*v*(0.025*Math.sin(phase)+0.014*Math.sin(phase+4*v));
+    point[0]+=bend*Math.cos(a.angle);
+    point[2]-=bend*Math.sin(a.angle);
+    point[1]+=blade*(0.009*crease+0.009*q*Math.sin(phase))+0.052*v**3*Math.cos(phase);
+    return point;
+  },
+};
+
 const meadow: SurfaceDefinition = {
   layout: meadowLayout,
   evaluate(s, a, u, v, p, cache) {
     const poppy = s.name === "FieldPoppy", cosmos = s.name === "GardenCosmos";
-    const daisy = s.name === "OxeyeDaisy", sunflower = s.name === "Sunflower";
+    const daisy = s.name === "OxeyeDaisy";
     const q = u * 2 - 1, phase = a.id * 11.73 + s.variationSeed;
     const pleat = Math.cos(q * (poppy ? 22 : 9.42) + Math.sin(v * 5 + phase) * 0.55);
     const rim = poppy ? 0.21 * q ** 2 + 0.02 * pleat + 0.03 * Math.sin(9*q + phase)
       : cosmos ? 0.14 * q ** 4 + 0.056 * (1 - pleat) : 0;
     const opening = p + p*(1-p)*(0.47*(a.t-0.5) + 0.21*Math.sin(phase) - 0.38*(v-0.5));
     const point = patch(s, a, u, v, opening, {
-      width: poppy || cosmos ? 0.46 + 0.65 * v + 0.54 * (1 - smooth(v / 0.55))
-        : daisy ? 0.62 : (0.48 + 0.32 * v) * (1 + 0.065*Math.sin(16*v + phase)),
+      width: daisy ? 0.62 : 0.46 + 0.65 * v + 0.54 * (1 - smooth(v / 0.55)),
       length: 1 - rim * v ** 3, wrap: poppy ? 0.48 : 0, cup: poppy ? 0.34 : 0.52,
       delay: 0,
     }, cache);
@@ -159,15 +174,10 @@ const meadow: SurfaceDefinition = {
     const ripple = pleat * (poppy ? 0.036 : 0.009) + q * Math.sin(phase) * (poppy ? 0.16 : 0.05);
     point[1] += opening * v ** 1.6 * (ripple + 0.09 * Math.cos(phase)
       + (poppy ? 0.052 * Math.sin(12*q + phase + 4*v) : 0));
-    if (sunflower || daisy) {
+    if (daisy) {
       const sweep = opening * v ** 2 * (0.072 * Math.sin(phase + 4 * v) + 0.04 * Math.sin(phase));
       point[0] += sweep * Math.cos(a.angle);
       point[2] -= sweep * Math.sin(a.angle);
-      if (sunflower) {
-        const bud=a.ring===0;
-        point[1] += opening * v * (0.07*q*q + 0.042*Math.cos(6*q + v*3)
-          + (bud ? 0.12+0.06*q*q : 0.27*(1-a.t)));
-      }
     }
     return point;
   },
@@ -251,7 +261,7 @@ const lotus: SurfaceDefinition = {
 
 export const SURFACES:Record<string,SurfaceDefinition>={
   SacredLotus:lotus,
-  FieldPoppy:meadow,OxeyeDaisy:meadow,Sunflower:meadow,GardenCosmos:meadow,
+  FieldPoppy:meadow,OxeyeDaisy:meadow,Sunflower:sunflower,GardenCosmos:meadow,
   CopperRose:{layout:attachments,evaluate:evaluateSurface},
   VelvetDahlia:{layout:attachments,evaluate:evaluateSurface},
   SunburstDahlia:rolled, PomponChrysanthemum:rolled,
@@ -266,7 +276,7 @@ export function attachmentSocket(s:FlowerSettings,a:Attachment):Point {
 }
 
 export function hasPetalSectors(name:string) {
-  return name==='GardenCosmos' || name==='StargazerLily' || name==='PassionFlower' || name==='SacredLotus';
+  return name==='Sunflower' || name==='GardenCosmos' || name==='StargazerLily' || name==='PassionFlower' || name==='SacredLotus';
 }
 
 /** Each petal grows around a nested spherical shell. Narrow the margins

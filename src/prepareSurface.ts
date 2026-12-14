@@ -63,7 +63,7 @@ export function prepareSurface(s: FlowerSettings, preview?: (pose:Preview)=>void
   // independently; interpolate its bounded corrections onto the dense mesh.
   // A sector boundary is stronger than sampled point separation. Keep
   // relaxation for overlapping sheets, with a smaller cage for dense heads.
-  const relax = !['SoftPeony','StargazerLily','PassionFlower','GardenCosmos'].includes(s.name);
+  const relax = !['SoftPeony','StargazerLily','PassionFlower','GardenCosmos','Sunflower'].includes(s.name);
   const cr=roots.length>=100?8:17,cc=roots.length>=100?5:9,ci=relax?gridIndices(cr,cc):[];
   // Round buds unfold towards a common mature surface. Reuse it before
   // applying per-pose contact corrections rather than rebuilding each spine.

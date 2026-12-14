@@ -776,9 +776,10 @@ export const PRESETS: readonly FlowerPreset[] = [
     materialColorTop: "#d6cec0", materialTipColor: "#e7e2ec", materialVeinIntensity: 0.2,
   },
   {
-    ...meadow, name: "Sunflower", petalProfile: "spoon", instanceCount: 56,
-    length: 1.55, width: 0.63, materialColorBottom: "#ae3604",
-    materialColorTop: "#ffac07", materialTipColor: "#ffe046", materialTransmission: 0.39,
+    ...meadow, name: "Sunflower", petalProfile: "pointed", instanceCount: 48,
+    length: 1.57, width: 0.355, angularJitter: 0,
+    materialColorBottom: "#ea9106", materialColorTop: "#ffc40a", materialTipColor: "#ffdf44",
+    materialVeinIntensity: 0.13, materialTransmission: 0.41,
   },
   {
     ...meadow, name: "GardenCosmos", petalProfile: "rose", instanceCount: 8,

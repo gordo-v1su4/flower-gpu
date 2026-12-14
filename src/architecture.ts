@@ -34,7 +34,7 @@ const ray: FlowerArchitecture = {
 const ARCHITECTURES: Record<string, FlowerArchitecture> = {
   FieldPoppy: { ...ray, kind: "poppy", rings: 2, weights: [1, 1] },
   OxeyeDaisy: { ...ray, rings: 2, weights: [1, 1] },
-  Sunflower: { ...ray, rings: 3, weights: [2, 3, 3] },
+  Sunflower: { ...ray, rings: 2, weights: [1, 1] },
   GardenCosmos: ray,
   SacredLotus: { ...ray, kind: "lotus", rings: 3, weights: [1,1,1] },
   PomponChrysanthemum: { ...ray, kind: "chrysanthemum", rings: 9, weights: DENSE_WEIGHTS },

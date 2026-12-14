@@ -92,7 +92,7 @@ let studyView: StudyView | null = defaultView();
 
 function fitOrtho(): void {
   const aspect = window.innerWidth / window.innerHeight;
-  const panel = document.body.classList.contains("panel-hidden") || window.innerWidth <= 900 ? 0 : 330;
+  const panel = document.body.classList.contains("panel-hidden") || window.innerWidth <= 900 ? 0 : (document.getElementById("studio-panel")?.offsetWidth ?? 276) + 20;
   const available = (window.innerWidth - panel) / window.innerHeight;
   const halfHeight = Math.max(2.32, 2.15 / available);
   const offset = halfHeight * panel / window.innerHeight * (available > 1.1 ? 0.46 : 0.88);

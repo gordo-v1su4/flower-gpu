@@ -43,6 +43,9 @@ export function shapeFor(name: string): ShapeSettings {
     case "ray":
       inner = [1.49, 1.53, 1.29, 1.52]; outer = [1.53, 1.62, 1.56, 1.95];
       if (name === "GardenCosmos") inner = outer = [1.36, 1.45, 1.02, 1.24];
+      if (name === "Sunflower") {
+        inner = [1.57,1.47,1.3,1.52]; outer = [1.61,1.54,1.53,1.75];
+      }
       if (name === "BlueAnemone") {
         inner = [1.1, 0.87, 1.15, 1.76]; outer = [1.42, 1.29, 1.43, 1.96];
       }

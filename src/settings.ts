@@ -90,7 +90,7 @@ export function fixedCount(name: string) {
  * independent pigment, lighting, wind and animation edits. */
 export function formFor(preset: FlowerPreset, form: Form) {
   const bias = form === "Natural" ? 0 : form === "Full" ? 1 : -1;
-  const step = ["FieldPoppy","GardenCosmos"].includes(preset.name) ? 2 : 1;
+  const step = ["FieldPoppy","GardenCosmos","Sunflower"].includes(preset.name) ? 2 : 1;
   const count = Math.round(preset.instanceCount * (1 + bias * 0.26) / step) * step;
   return {
     instanceCount: fixedCount(preset.name) ? preset.instanceCount : Math.min(300, Math.max(4, count)),
@@ -105,5 +105,5 @@ export function assignPreset(settings: FlowerSettings, preset: FlowerPreset): vo
   const dense = preset.instanceCount >= 100;
   settings.segments = dense ? 30 : 48;
   settings.widthSegments = dense ? 14 : ['FieldPoppy','GardenCosmos','CopperRose','SoftPeony'].includes(preset.name) ? 48 : 32;
-  settings.petalRandomness=['GardenChrysanthemum','SoftPeony'].includes(preset.name)?0.18:preset.name.includes('Dahlia')?0.14:0.07;
+  settings.petalRandomness=preset.name==="Sunflower"?0.029:['GardenChrysanthemum','SoftPeony'].includes(preset.name)?0.18:preset.name.includes('Dahlia')?0.14:0.07;
 }

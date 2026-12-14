@@ -36,6 +36,12 @@ export function createSurfaceMaterial(s: FlowerSettings) {
   const length=along.add(tone.mul(0.13));
   const baseEnd=s.name==='FieldPoppy'?0.32:s.name==='OxeyeDaisy'?0.36:s.name==='Sunflower'?0.6:0.8;
   let color=mix(mix(bottom,top,smoothstep(0.04,baseEnd,length)),tip,smoothstep(0.68,1,length).mul(0.68));
+  if (s.name==='Sunflower') {
+    // The disk hides the first part of each blade. Start the amber wash
+    // at its visible edge, with a little streaking along the veins.
+    const ray=length.add(tone.mul(0.15)).sub(map.g.mul(markings).mul(0.052));
+    color=mix(mix(bottom,top,smoothstep(0.36,0.73,ray)),tip,smoothstep(0.62,1,ray).mul(0.82));
+  }
   if (s.name==='StargazerLily') {
     const stripe=float(1).sub(smoothstep(0.1,0.93,abs(across).add(tone.mul(0.34))));
     color=mix(mix(bottom,top,smoothstep(0,0.45,along)),tip,stripe.mul(0.9));

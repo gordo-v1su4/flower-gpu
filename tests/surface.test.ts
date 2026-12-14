@@ -118,12 +118,25 @@ test('every attachment socket sits inside the visible receptacle',()=>{
     const [x,y,z]=attachmentSocket(s,a);expect((x*x+z*z)/0.04+y*y/0.0049).toBeLessThan(1);
   }}
 });
-test('the collection uses radial specimens and a shorter third whorl on the sunflower',()=>{
-  expect(PRESETS.some(s=>s.name==='WildOrchid')).toBe(false);
-  const s=createSettings();assignPreset(s,PRESETS.find(p=>p.name==='Sunflower')!);
+test('sunflower has two even rows of full-length pointed rays offset by half a slot',()=>{
+  const s=createSettings();
+  assignPreset(s,PRESETS.find(p=>p.name==='Sunflower')!);
   const rows=SURFACES.Sunflower!.layout(s);
-  expect([0,1,2].map(r=>rows.filter(a=>a.ring===r).length)).toEqual([14,21,21]);
-  expect(Math.max(...rows.slice(0,14).map(a=>a.length))).toBeLessThan(Math.min(...rows.slice(14).map(a=>a.length)));
+  expect(rows).toHaveLength(48);
+  for(const a of rows) {
+    expect(a.count).toBe(24);
+    expect(a.ring).toBe(a.id<24?0:1);
+    const index=a.id%24;
+    expect(a.angle).toBeCloseTo(0.32+(index+a.ring/2)*Math.PI/12);
+    const [tipX,,tipZ]=evaluateSpecimenSurface(s,a,0.5,1,1);
+    expect(Math.hypot(tipX,tipZ)).toBeGreaterThan(1.5);
+    const width=(v:number)=>{
+      const left=evaluateSpecimenSurface(s,a,0,v,1);
+      const right=evaluateSpecimenSurface(s,a,1,v,1);
+      return Math.hypot(left[0]-right[0],left[2]-right[2]);
+    };
+    expect(width(0.98)).toBeLessThan(width(0.7)*0.25);
+  }
 });
 
 for(const name of ['GardenChrysanthemum','PomponChrysanthemum','VelvetDahlia','SunburstDahlia','CopperRose']) {

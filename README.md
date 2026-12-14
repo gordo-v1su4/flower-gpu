@@ -45,7 +45,7 @@ A WebGPU-capable browser is recommended. `document.body.dataset.backend` reports
 | Blue Anemone | Two staggered whorls of six blue-violet petals around a pale halo and indigo stamens |
 | Field Poppy | Four rippled petals in opposing pairs around dark stamens and a ribbed capsule |
 | Oxeye Daisy | 26 ivory rays around a domed disk of golden florets |
-| Sunflower | 14 small cupped buds inside two rings of 21 broad golden rays and 1,080 disk florets |
+| Sunflower | Two staggered rows of 24 pointed yellow rays around a spiral of 1,680 florets with open cups and pollen at the rim |
 | Garden Cosmos | Eight pleated pink petals in alternating layers with notched rims and a small yellow disk |
 | Pompon Mum | 288 individually curled florets forming a peach and cream dome |
 | Sacred Lotus | Three staggered rings of pink-edged petals, a tapered seed head and golden stamens |
