@@ -7,17 +7,18 @@ import { createPetalGeometry } from "../src/petalMesh";
 import { writeInstances } from "../src/place";
 import { bloomState } from "../src/bloom";
 
-test("the closed head scales from half size before any petals unfold", () => {
-  expect(bloomState(0)).toEqual({open: 0, scale: 0.5});
-  expect(bloomState(0.11)).toEqual({open: 0, scale: 0.75});
-  expect(bloomState(0.22)).toEqual({open: 0, scale: 1});
+test("unfolding overlaps growth from the start and tapers at full bloom", () => {
+  expect(bloomState(0)).toEqual({open: 0, scale: 0.59});
+  expect(bloomState(0.11).open).toBeGreaterThan(0);
+  expect(bloomState(0.22).scale).toBeLessThan(1);
+  expect(bloomState(0,0.6).scale).toBe(0.6);
   expect(bloomState(1)).toEqual({open: 1, scale: 1});
   let previous = bloomState(0);
   for (let i = 1; i <= 100; i++) {
     const current = bloomState(i / 100);
     expect(current.open).toBeGreaterThanOrEqual(previous.open);
     expect(current.scale).toBeGreaterThanOrEqual(previous.scale);
-    if (current.open > 0) expect(current.scale).toBe(1);
+    if (i < 100) expect(current.scale).toBeLessThan(1);
     previous = current;
   }
 });
@@ -57,7 +58,7 @@ for (const preset of PRESETS) {
     const geometry = createPetalGeometry(settings);
     const mesh = new InstancedMesh(geometry, new MeshPhysicalNodeMaterial(), 300);
     expect(writeInstances(mesh, settings)).toBe(preset.instanceCount);
-    const attributes = ["radialT", "attachmentRadius", "attachmentHeight", "tepalAngle", "petalOffset", "petalScale"].map(name => geometry.getAttribute(name));
+    const attributes = ["radialT", "attachmentRadius", "attachmentHeight"].map(name => geometry.getAttribute(name));
     expect(new Set(attributes.map(attribute => attribute.data)).size).toBe(1);
     const before = Array.from(mesh.instanceMatrix.array);
     const anglesBefore = [...INNER_KEYS, ...OUTER_KEYS].map(k => settings[k]);

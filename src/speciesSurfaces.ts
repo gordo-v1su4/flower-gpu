@@ -8,7 +8,7 @@ export type SurfaceDefinition={layout:(s:FlowerSettings)=>Attachment[];evaluate:
 
 function radialLayout(s:FlowerSettings):Attachment[] {
   const architecture=architectureFor(s.name),kind=architecture.kind;
-  const count=kind==='orchid'?5:kind==='lily'?6:kind==='passion'?10:Math.max(1,Math.min(300,Math.round(s.instanceCount)));
+  const count=kind==='lily'?6:kind==='passion'?10:Math.max(1,Math.min(300,Math.round(s.instanceCount)));
   const counts=kind==='peony'?Array.from({length:16},(_,i)=>Math.floor(count/16)+(i<count%16?1:0)):allocateWhorls(count,architecture),result:Attachment[]=[];
   for(let ring=0;ring<counts.length;ring++) for(let j=0;j<counts[ring]!;j++) {
     const id=result.length;
@@ -17,10 +17,11 @@ function radialLayout(s:FlowerSettings):Attachment[] {
     const widthVariation=1+Math.sin(id*73.17+s.variationSeed)*s.petalRandomness*0.8;
     const spiral=['chrysanthemum','rosette'].includes(kind);
     const layer=spiral?id/Math.max(1,count-1):counts.length>1?ring/(counts.length-1):id/Math.max(1,count-1);
-    const t=kind==='peony'?Math.max(0,Math.min(1,layer+Math.sin(id*4.71+s.variationSeed)*0.035)):layer;
+    const t=kind==='lily' ? (j%2===0 ? 0.15 : 0.66)
+      : kind==='peony'?Math.max(0,Math.min(1,layer+Math.sin(id*4.71+s.variationSeed)*0.035)):layer;
     result.push({id,ring,count:counts[ring]!,t,
       angle:spiral?id*s.phyllotaxisAngle*Math.PI/180:kind==='peony'?j/counts[ring]!*Math.PI*2+ring*2.39996+0.09*Math.sin(id*7.31+s.variationSeed):j/counts[ring]!*Math.PI*2+ring*2.39996,
-      radius:['orchid','lily','passion'].includes(kind)?0.035+s.radialSpan*t:s.phyllotaxisStartRadius+s.radialSpan*t+ring*0.012,
+      radius:['lily','passion'].includes(kind)?0.035+s.radialSpan*t:s.phyllotaxisStartRadius+s.radialSpan*t+ring*0.012,
       height:s.indexYOffset+cubic(HEIGHT_KEYS.map(k=>s[k]),t)+(kind==='peony'?Math.sin(id*9.13+s.variationSeed)*0.035:0),
       scale:mix(s.indexScaleMin,s.indexScaleMax,t**s.indexScalePower),
       width:mix(s.indexWidthMin,s.indexWidthMax,t**s.indexWidthPower)*widthVariation,
@@ -73,16 +74,18 @@ function patch(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,o:Patch,
 // Nested spheres tangent at a common bottom pivot. Changing shell radius scales
 // the complete petal from that pivot, rather than translating equal-size sheets.
 // Within each shell, angular slots stay disjoint; alternating shells fill gaps.
+const peonyBase = shapeFor("SoftPeony");
 const peony:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p)=>{
-  const q=u*2-1,base=shapeFor(s.name),bloom=smooth(p);
+  const q=u*2-1,base=peonyBase,bloom=smooth(p);
   const layer=a.ring/15;
   const radialGrowth=Math.expm1(layer*1.1)/Math.expm1(1.1);
   const shell=s.length*(0.37+0.37*radialGrowth+Math.sin(a.id*9.17+s.variationSeed)*s.petalRandomness*0.065);
   const sizeControl=mix(s.indexScaleMin/0.42,s.indexScaleMax,layer);
   const radius=shell*sizeControl;
-  const tip=mix(Math.PI,2.5,bloom);
+  const tip=mix(Math.PI,2.29,bloom);
   // Round off the corners of each spherical sector into a broad petal rim.
-  const rim=(0.22*(1-Math.sqrt(Math.max(0,1-q*q)))+0.009*(1+Math.cos(q*Math.PI*4)))*v**4;
+  const rim=(0.19*(1-Math.sqrt(Math.max(0,1-q*q)))+0.024*(1+Math.cos(q*Math.PI*4))
+    +0.012*(1+Math.sin(q*23)))*v**4;
   const along=v-rim;
   const controls=INNER_KEYS.map((k,i)=>mix(s[k]-base[k],s[OUTER_KEYS[i]!]-base[OUTER_KEYS[i]!],layer));
   const phi=Math.max(0,tip*along+cubic(controls,v)*v*0.2);
@@ -91,7 +94,8 @@ const peony:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p)=>{
   const angle=q*halfSlot*spread;
   // Opening is a root-pivot rotation of the SAME spherical petal template.
   // Never replace its outline or stretch its center into a different tip.
-  const release=(smooth((layer-0.65)/0.35)*0.85+Math.sin(a.id*4.13+s.variationSeed)*s.petalRandomness*0.5)*bloom;
+  const release=(smooth((layer-0.32)/0.68)*1.07+Math.sin(a.id*4.13+s.variationSeed)*s.petalRandomness*0.42)
+    *smooth(p + (layer-0.5)*p*(1-p)*0.9);
   const sr=radius*Math.sin(phi),sy=radius*(1-Math.cos(phi));
   const x=sr*Math.sin(angle),z=sr*Math.cos(angle);
   const r=z*Math.cos(release)+sy*Math.sin(release);
@@ -101,46 +105,215 @@ const peony:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p)=>{
   const heightEdit=cubic(HEIGHT_KEYS.map(k=>s[k]-base[k]),layer)*smooth(v/0.25);
   return [px*Math.cos(a.angle)+r*Math.sin(a.angle),py+heightEdit,r*Math.cos(a.angle)-px*Math.sin(a.angle)];
 }};
-const chrysanthemum:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{width:0.72,length:mix(0.52,1.12,a.t),curveT:a.t**3,ruffle:0.006,cup:0.7,delay:0.38},c)};
-const rosette:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{width:1,length:1,wrap:0,cup:0.2,delay:0.15,succulent:true},c)};
-const lily:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{width:a.id%2?0.86:1.1,length:a.id%2?0.95:1.05,cup:0.45,delay:0.08},c)};
-const passion:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{width:a.id%2?0.78:0.94,length:1,cup:0.2,delay:0.04},c)};
-const orchid:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p)=>{
-  const root:Point=[Math.sin(a.angle)*a.radius,a.height,Math.cos(a.angle)*a.radius];
-  if(v===0) return root;
-  const angles=[-1.18,1.18,0,-2.38,2.38],angle=angles[a.id]!;
-  const width=s.width*(a.id<2?1.05:0.65);
-  const signed=u*2-1,span=signed*width*0.5*outline(s.petalProfile,v)*smooth(v/0.22);
-  const curve=INNER_KEYS.map((k,i)=>mix(s[k],s[OUTER_KEYS[i]!],a.t));
-  const [r,h]=samplePetal(curve,v,24);
-  const reach=s.length*h*(a.id<2?1:0.9);
-  const ox=Math.cos(angle)*span+Math.sin(angle)*reach,oy=Math.cos(angle)*reach-Math.sin(angle)*span;
-  const oz=0.14+r*0.45+signed*signed*s.petalCup*0.25*Math.sin(v*Math.PI);
-  const bloom=smooth(p),phi=a.id/5*Math.PI*2+(u-0.5)*Math.PI*2/5*1.16;
-  const br=Math.sin(v*Math.PI)*s.length*0.28;
-  return [root[0]+mix(Math.sin(phi)*br,ox,bloom),root[1]+mix(v*s.length,oy,bloom),root[2]+mix(Math.cos(phi)*br,oz*smooth(v/0.2),bloom)];
-}};
+// Alternate the two whorls by half a slot. Wide poppy petals fold into
+// opposing pairs, while the composites spread out around the pollen disk.
+function meadowLayout(s: FlowerSettings) {
+  const rows = radialLayout(s);
+  const count = rows.length;
+  const short = s.name === "Sunflower" ? Math.round(count / 4) : 0;
+  const inner = s.name === "GardenCosmos" ? count : Math.ceil((count - short) / 2);
+  for (const a of rows) {
+    const index = a.id - short;
+    const outer = index >= inner;
+    a.ring = index < 0 ? 0 : (short ? 1 : 0) + Number(outer);
+    a.count = index < 0 ? short : outer ? count - short - inner : inner;
+    a.t = inner === count ? 0.5 : a.ring / (short ? 2 : 1);
+    const slot = index < 0 ? a.id + 0.25 : outer ? index - inner + 0.5 : index;
+    if (index < 0) {
+      a.length *= 0.675;
+      a.width *= 0.87;
+    }
+    a.angle = 0.32 + slot * Math.PI * 2 / a.count + Math.sin(a.id * 5.7 + s.variationSeed) * s.angularJitter;
+    a.radius = s.phyllotaxisStartRadius + s.radialSpan * a.t;
+    a.height = s.indexYOffset + cubic(HEIGHT_KEYS.map(k => s[k]), a.t);
+  }
+  return rows;
+}
 
-export const SURFACES:Record<string,SurfaceDefinition>={
-  CopperRose:{layout:attachments,evaluate:evaluateSurface},
-  VelvetDahlia:{layout:attachments,evaluate:evaluateSurface},
-  SunburstDahlia:{layout:attachments,evaluate:evaluateSurface},
-  SoftPeony:peony,GardenChrysanthemum:chrysanthemum,StoneRosette:rosette,
-  StargazerLily:lily,PassionFlower:passion,WildOrchid:orchid,
+const meadow: SurfaceDefinition = {
+  layout: meadowLayout,
+  evaluate(s, a, u, v, p, cache) {
+    const poppy = s.name === "FieldPoppy", cosmos = s.name === "GardenCosmos";
+    const daisy = s.name === "OxeyeDaisy", sunflower = s.name === "Sunflower";
+    const q = u * 2 - 1, phase = a.id * 11.73 + s.variationSeed;
+    const pleat = Math.cos(q * (poppy ? 22 : 9.42) + Math.sin(v * 5 + phase) * 0.55);
+    const rim = poppy ? 0.21 * q ** 2 + 0.02 * pleat + 0.03 * Math.sin(9*q + phase)
+      : cosmos ? 0.14 * q ** 4 + 0.056 * (1 - pleat) : 0;
+    const opening = p + p*(1-p)*(0.47*(a.t-0.5) + 0.21*Math.sin(phase) - 0.38*(v-0.5));
+    const point = patch(s, a, u, v, opening, {
+      width: poppy || cosmos ? 0.46 + 0.65 * v + 0.54 * (1 - smooth(v / 0.55))
+        : daisy ? 0.62 : (0.48 + 0.32 * v) * (1 + 0.065*Math.sin(16*v + phase)),
+      length: 1 - rim * v ** 3, wrap: poppy ? 0.48 : 0, cup: poppy ? 0.34 : 0.52,
+      delay: 0,
+    }, cache);
+    // Corrugation across the blade and a slight twist towards the margin.
+    const ripple = pleat * (poppy ? 0.036 : 0.009) + q * Math.sin(phase) * (poppy ? 0.16 : 0.05);
+    point[1] += opening * v ** 1.6 * (ripple + 0.09 * Math.cos(phase)
+      + (poppy ? 0.052 * Math.sin(12*q + phase + 4*v) : 0));
+    if (sunflower || daisy) {
+      const sweep = opening * v ** 2 * (0.072 * Math.sin(phase + 4 * v) + 0.04 * Math.sin(phase));
+      point[0] += sweep * Math.cos(a.angle);
+      point[2] -= sweep * Math.sin(a.angle);
+      if (sunflower) {
+        point[1] += opening * v * (0.07 * q*q + 0.042*Math.cos(6*q + v*3) + 0.27*(1-a.t));
+      }
+    }
+    return point;
+  },
 };
 
-/** Bind a basal band to the visible receptacle, then smoothly recover the full
- * species surface. Spatial weighting is independent of the bloom time blend. */
+const chrysanthemum:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{width:0.72,length:mix(0.52,1.12,a.t),curveT:a.t**3,ruffle:0.006,cup:0.7,delay:0.38},c)};
+const rosette:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{width:1,length:1,wrap:0,cup:0.2,delay:0.15,succulent:true},c)};
+const lily:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{
+  width:(a.id%2?0.8:1.14)*(1.13-0.24*v*v),length:a.id%2?1.18:1.26,cup:0.32,ruffle:0.04,delay:0.08},c)};
+const passion:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{
+  width:(a.id%2?0.86:1.04)*(0.83+v*0.49),length:1,cup:0.32,ruffle:0.027,delay:0.04},c)};
+
+
+/** Rolled rays on a cactus dahlia, or tightly fluted petals on a pompon. */
+const rolled: SurfaceDefinition = {
+  layout: s => s.name === "SunburstDahlia" ? attachments(s) : radialLayout(s),
+  evaluate(s,a,u,v,p,cache) {
+    const pompon = s.name === "PomponChrysanthemum";
+    const t = pompon ? Math.sqrt(a.t) : a.ring / 8;
+    const q = 2*u - 1, phase = a.id*4.13 + s.variationSeed;
+    const progress = smooth(p + p*(1-p)*((t-0.5)*s.animationSpread*1.34 + 0.38*(0.52-v)));
+    const key = `roll:${a.id}:${v}`;
+    let row = cache?.get(key);
+    if (!row) {
+      const angles = INNER_KEYS.map((k,i) => mix(s[k],s[OUTER_KEYS[i]!],t));
+      const [r,h] = samplePetal(angles,v,12);
+      const theta = pompon ? t*1.84 : 0.09 + t*1.56;
+      const radius = pompon ? Math.sin(theta)*0.89 : 0.045 + t*0.94;
+      const height = pompon ? 0.31 + Math.cos(theta)*0.65 : 0.66 - 0.58*t*t;
+      const size = pompon ? a.scale*(1.57-0.61*t) : (0.52 + a.scale*0.48);
+      const reach = s.length * size * (1 + Math.sin(phase)*s.petalRandomness*(pompon?0.54:0.85));
+      const bend = Math.sin(v*Math.PI);
+      const radial = a.radius*(1-v) + reach*(radius*v + 0.1*r - bend*(pompon?0.16:0.075)*t);
+      const y = a.height*(1-v) + reach*(height*v + h*0.07 + bend*0.12*t)
+        + cubic(HEIGHT_KEYS.map(k=>s[k]),t)*0.1*v;
+      const budR = a.radius*(1-v) + s.length*(0.14+0.22*t)*Math.sin(Math.PI*v**0.86) + v*0.04*t;
+      const budY = a.height*(1-v) + v*s.length*(0.81+0.2*t);
+      const blade = pompon ? Math.sin(v*1.78)**1.24*(1-0.38*smooth((v-0.81)/0.19)) : Math.sin(v*Math.PI)**0.58;
+      const width = s.width * a.width * blade * (pompon ? 0.46 : 0.24) * (0.5+0.5*t);
+      row = [radial,y,budR,budY,width,theta];
+      cache?.set(key,row);
+    }
+    const [r,y,br,by,w,theta]=row;
+    const turn = q * (1.14+s.petalCup*0.88);
+    const curl = w * (1-Math.cos(turn)) * 0.81;
+    const fold = (pompon ? 0.106 : 0.03)*q*q*v**5;
+    const sweep = pompon ? 0.017 : 0.09;
+    const x = w*Math.sin(turn)*mix(0.26,1,progress) + progress*v*v*sweep*Math.sin(v*4+phase);
+    const recurved = curl + (pompon ? 0.085*v**6 : 0);
+    const radial = mix(br,r-recurved*Math.cos(theta)-fold*Math.sin(theta),progress);
+    const height = mix(by,y+recurved*Math.sin(theta)-fold*Math.cos(theta),progress);
+    return [Math.sin(a.angle)*radial+Math.cos(a.angle)*x,height,Math.cos(a.angle)*radial-Math.sin(a.angle)*x];
+  },
+};
+
+const lotus: SurfaceDefinition = {
+  layout(s) {
+    const petals = radialLayout(s);
+    for (const a of petals) a.angle = (a.id + a.ring*0.48) * 2*Math.PI/a.count;
+    return petals;
+  },
+  evaluate(s,a,u,v,p,cache) {
+    const q = u*2-1;
+    const point = patch(s,a,u,v,p,{width:1.18-0.54*v**3,length:1-0.065*q*q*v**4,cup:0.52,delay:0.21},cache);
+    point[1]+=p*v**3*(0.075*(1-Math.abs(q)) + 0.035*Math.sin(a.id*4.7));
+    return point;
+  },
+};
+
+export const SURFACES:Record<string,SurfaceDefinition>={
+  SacredLotus:lotus,
+  FieldPoppy:meadow,OxeyeDaisy:meadow,Sunflower:meadow,GardenCosmos:meadow,
+  CopperRose:{layout:attachments,evaluate:evaluateSurface},
+  VelvetDahlia:{layout:attachments,evaluate:evaluateSurface},
+  SunburstDahlia:rolled, PomponChrysanthemum:rolled,
+  SoftPeony:peony,GardenChrysanthemum:chrysanthemum,StoneRosette:rosette,
+  StargazerLily:lily,PassionFlower:passion,
+};
+
+/** Bind every blade to the receptacle, including through wind and scrubbing. */
 export function attachmentSocket(s:FlowerSettings,a:Attachment):Point {
   const radius=s.name==='StoneRosette'?0.06+0.1*a.t:0.055+0.1*a.t;
   return [Math.sin(a.angle)*radius,0.025+(1-a.t)*0.025,Math.cos(a.angle)*radius];
 }
 
+export function hasPetalSectors(name:string) {
+  return name==='GardenCosmos' || name==='StargazerLily' || name==='PassionFlower' || name==='SacredLotus';
+}
+
+/** Each petal grows around a nested spherical shell. Narrow the margins
+ * towards both poles, leaving the most room for the outermost whorl. */
+export function unfold(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,point:Point):Point {
+  if(v===0) return point;
+  const dahlia = s.name === "SunburstDahlia" || s.name === "VelvetDahlia";
+  const spiral = s.name === "CopperRose" || s.name.endsWith("Chrysanthemum");
+  const single = s.name === "GardenCosmos" || s.name === "StargazerLily" || s.name === "PassionFlower";
+  const layered = s.name === "StargazerLily" || s.name === "GardenCosmos";
+  const layer = dahlia ? a.ring / (s.name === "SunburstDahlia" ? 8 : 9)
+    : single ? 1 - ((a.id + Number(layered)) % 2)*0.09 : a.t;
+  const size = spiral || dahlia ? 0.26 + 0.74 * layer ** 0.74 : 0.78 + 0.22 * layer;
+  const radius = s.length * 0.405 * size;
+  const slots = spiral ? Math.max(5,Math.sqrt(s.instanceCount)*0.86) : Math.max(2,a.count);
+  const q = 2*u-1;
+  const theta = v * (Math.PI - 0.065 - 0.18 * (1-layer) - 0.13*q*q);
+  const span = layered ? 1.11 : 0.97;
+  const angle = a.angle + q * Math.PI / slots * (span-s.petalClearance) * smooth(v/0.24);
+  const root = 1-smooth(v/0.32);
+  const crease = 1-0.045*q*q + 0.014*Math.sin(a.id*7.17+v*4);
+  const r = radius*Math.sin(theta)*crease+(0.055+0.1*a.t)*root;
+  const h = radius*(1-Math.cos(theta)) + 0.025+(1-a.t)*0.025;
+  const delay = s.animationSpread * ((1-layer)**s.animationOrder - 0.38);
+  const bias = 0.57*(0.52-v) - delay + 3*s.animationJitter*Math.sin(a.id*7.7+s.variationSeed);
+  const phase = p + p*(1-p)*Math.max(-0.96,Math.min(0.96,bias));
+  const t = mix(phase, smooth(phase), 1-s.animationDuration*0.45);
+  // Lift the tip on the way out, before it falls back into its final curve.
+  const arch = s.length * (0.12 + 0.15*layer) * Math.sin(Math.PI*t) * v*v;
+  return [mix(Math.sin(angle)*r,point[0],t),mix(h,point[1],t)+arch,mix(Math.cos(angle)*r,point[2],t)];
+}
+
+export function usesRoundBud(name:string) {
+  return name !== "SoftPeony" && name !== "StoneRosette";
+}
+
 export function evaluateSpecimenSurface(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,cache?:Map<string,number[]>):Point {
   const definition=SURFACES[s.name]!;
-  const point=definition.evaluate(s,a,u,v,p,cache);
-  const originalRoot=definition.evaluate(s,a,0.5,0,p,cache);
-  const root=attachmentSocket(s,a);
-  const weight=1-smooth(v/0.27);
-  return point.map((value,k)=>value+(root[k]!-originalRoot[k]!)*weight) as Point;
+  if (v === 0) return attachmentSocket(s,a);
+  const slotted = hasPetalSectors(s.name);
+  const lily = s.name === "StargazerLily", cosmos = s.name === "GardenCosmos";
+  const layered = lily || (cosmos && a.count % 2 === 0);
+  const spherical = usesRoundBud(s.name);
+  const point=definition.evaluate(s,a,u,v,spherical ? 1 : p,cache);
+  if (v < 0.27) {
+    const originalRoot=definition.evaluate(s,a,0.5,0,p,cache);
+    const root=attachmentSocket(s,a);
+    const weight=1-smooth(v/0.27);
+    for(let k=0;k<3;k++) point[k]+=(root[k]!-originalRoot[k]!)*weight;
+  }
+  if (slotted && a.count >= 3) {
+    const sin=Math.sin(a.angle), cos=Math.cos(a.angle);
+    const r=Math.max(0.016,point[0]*sin+point[2]*cos);
+    const x=(point[0]*cos-point[2]*sin)*(cosmos ? 1.11 : 1);
+    // Adjacent blades may overlap in projection, but share a common
+    // funnel at the junction with alternating raised and lowered rims.
+    const limit=r*Math.tan(Math.PI/a.count)*((layered?1.32:0.985)-s.petalClearance);
+    const width=x / (1+(x/limit)**8)**0.125;
+    if (layered) {
+      const distance=Math.hypot(r,width);
+      const d=distance/s.length;
+      const bowl=lily ? 0.025+s.length*(0.92*d-0.57*d*d) : 0.035+distance*(0.09+0.19*d);
+      const raised=a.id%2===0;
+      const level=(raised?1:-1)*(lily?0.056:0.035)*smooth(distance/0.57);
+      const margin=smooth((Math.abs(width)/r/Math.tan(Math.PI/a.count)-0.4)/0.55);
+      const overlap=smooth(v/0.19)*margin;
+      point[1]=mix(point[1],bowl,overlap)+level*smooth(v/0.18);
+    }
+    point[0]=r*sin+width*cos;
+    point[2]=r*cos-width*sin;
+  }
+  return spherical && p<1 ? unfold(s,a,u,v,p,point) : point;
 }

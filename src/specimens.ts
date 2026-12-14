@@ -33,6 +33,8 @@ export function createSpecimens(bridge: FlowerSettings) {
     owned = createSettings();
     assignPreset(owned, preset);
     Object.assign(owned, saved.get(name));
+    // Pause and reduced motion must survive the creation of a fresh specimen.
+    owned.motionMode = bridge.motionMode;
     Object.assign(bridge, owned);
     active = factory(owned);
     mesh.add(active.mesh);

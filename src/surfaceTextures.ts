@@ -1,31 +1,114 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType } from "three/webgpu";
 
-/** Authored procedural texture maps, generated locally. No external image assets.
- * Veins converge at the root and branch toward the margin; correlated relief
- * drives the normal and roughness maps rather than uncorrelated white noise. */
-export function createSurfaceTextures(succulent:boolean) {
-  const size=512,albedo=new Uint8Array(size*size*4),normal=new Uint8Array(size*size*4),rough=new Uint8Array(size*size*4);
-  const heights=new Float32Array(size*size);
-  for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
-    const u=x/(size-1)*2-1,v=y/(size-1),fan=u/(0.22+0.78*Math.sqrt(v+0.001));
-    const rib=Math.exp(-u*u*650)*(1-v);
-    const vein=Math.exp(-Math.abs(Math.sin(fan*27+v*3))*24)*(Math.sin(v*Math.PI)**0.5);
-    const branches=Math.exp(-Math.abs(Math.sin(fan*45-Math.sin(v*12)*0.8))*35)*v*(1-v);
-    const cells=Math.sin(u*215+Math.sin(v*31))*Math.sin(v*237+u*41)*0.002;
-    const relief=succulent?rib*0.04+cells*0.35:rib*0.05+vein*0.027+branches*0.014+cells;
-    heights[y*size+x]=relief;
-    const color=succulent?0.96+Math.sin(u*13+v*17)*0.015:0.92+vein*0.065+branches*0.018+Math.sin(u*19+v*7)*0.017;
-    const offset=(y*size+x)*4;
-    for(let k=0;k<3;k++){albedo[offset+k]=Math.round(color*255);rough[offset+k]=Math.round((0.72-vein*0.1+cells*5)*255);}
-    albedo[offset+3]=rough[offset+3]=255;
+const size = 512;
+const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Tangential cells, larger pigment clouds and narrow longitudinal fibres. */
+function noiseField(columns: number, rows: number, random: () => number) {
+  const stride = columns + 1;
+  const grid = Float32Array.from({length: stride * (rows + 1)}, () => random() - 0.5);
+  return (x: number, y: number) => {
+    const u = x * columns / size, v = y * rows / size;
+    const index = Math.floor(v) * stride + Math.floor(u);
+    const a = u % 1, b = v % 1;
+    return lerp(lerp(grid[index]!, grid[index+1]!, a),
+      lerp(grid[index+stride]!, grid[index+stride+1]!, a), b);
+  };
+}
+
+/** UV-space vascular tree. Forks inherit their parent's position at the junction. */
+function veinField(random: () => number, narrow: boolean) {
+  const veins = new Float32Array(size * size);
+  function grow(start: number, root: number, tip: number, width: number, depth: number) {
+    const phase = random() * 6.28;
+    const fork = start + Math.floor((size - start) * (0.18 + 0.32 * random()));
+    const second = fork + Math.floor((size-fork)*(0.28+0.3*random()));
+    for (let y = start; y < size; y++) {
+      const t = (y - start) / (size - start);
+      const center = lerp(root, tip, t * (1.6 - t * 0.6))
+        + Math.sin(t * Math.PI) * (3.5 * Math.sin(7*t + phase) + 1.3 * Math.sin(19*t + phase));
+      const radius = width * (1 - 0.54 * t);
+      for (let x = Math.max(0, Math.floor(center - 3 * radius)); x < Math.min(size, center + 3 * radius); x++) {
+        const d = (x - center) / radius;
+        const index = y * size + x;
+        veins[index] = Math.max(veins[index]!, Math.exp(-d*d) * Math.min(1, width * 0.55) * (1 - t**5));
+      }
+      if ((y === fork || y === second) && depth > 0) {
+        const offset=(y===fork?1:-1)*(9+random()*34);
+        grow(y, center, tip+offset, width * 0.66, depth-1);
+      }
+    }
   }
-  for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
-    const dx=(heights[y*size+Math.min(size-1,x+1)]!-heights[y*size+Math.max(0,x-1)]!)*7;
-    const dy=(heights[Math.min(size-1,y+1)*size+x]!-heights[Math.max(0,y-1)*size+x]!)*7;
-    const len=Math.hypot(dx,dy,1),offset=(y*size+x)*4;
-    normal[offset]=Math.round((-dx/len*0.5+0.5)*255);normal[offset+1]=Math.round((-dy/len*0.5+0.5)*255);normal[offset+2]=Math.round((1/len*0.5+0.5)*255);normal[offset+3]=255;
+  const count = narrow ? 4 : 8;
+  for (let i = -count; i <= count; i++) {
+    const lateral = (i + (i === 0 ? 0 : random() * 0.55)) / count;
+    grow(0, 256 + lateral * 145, 256 + lateral * 257, i === 0 ? 3.8 : 1.4 + random(), 3);
   }
-  const make=(data:Uint8Array)=>{const t=new DataTexture(data,size,size,RGBAFormat,UnsignedByteType);t.magFilter=LinearFilter;t.minFilter=LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;};
-  const maps={albedo:make(albedo),normal:make(normal),roughness:make(rough)};
-  return {...maps,dispose(){for(const map of Object.values(maps))map.dispose();}};
+  return veins;
+}
+
+function freckles(random: () => number) {
+  const spots = new Float32Array(size * size);
+  for (let i = 0; i < 130; i++) {
+    const cx = 256 + (random() + random() - 1) * 220;
+    const cy = 46 + (random() + random()) * 166;
+    const radius = 1.4 + random() ** 2 * 5;
+    for (let y = Math.floor(cy - 3*radius); y <= cy + 3*radius; y++) {
+      for (let x = Math.floor(cx - 2*radius); x <= cx + 2*radius; x++) {
+        const d = ((x-cx)**2 + (y-cy)**2 * 0.44) / (radius*radius);
+        spots[y*size+x] = Math.max(0, Math.min(1, 1.8 - d));
+      }
+    }
+  }
+  return spots;
+}
+
+export function createSurfaceTextures(name: string) {
+  let seed = 413;
+  for (const c of name) seed = Math.imul(seed,31)+c.charCodeAt(0);
+  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+  const succulent = name === "StoneRosette";
+  const veins = veinField(random, ["OxeyeDaisy","Sunflower","GardenChrysanthemum"].includes(name));
+  const spots = name === "StargazerLily" ? freckles(random) : undefined;
+  const clouds = noiseField(15, 11, random), fibres = noiseField(185, 14, random), cells = noiseField(260, 148, random);
+  const islands = noiseField(51, 42, random);
+  const velvet = name==='VelvetDahlia' || name==='CopperRose' || name==='SoftPeony';
+  const detail = new Uint8Array(size * size * 4), normal = new Uint8Array(detail.length);
+  const heights = new Float32Array(size*size);
+  for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
+    const i = y*size+x, offset = i*4;
+    const v = y/size, u = x/size*2-1;
+    const mottle = clouds(x,y)*0.84 + islands(x,y)*0.49, grain = cells(x,y) + (random()-0.5)*0.48;
+    const fibre = fibres(Math.min(size-1, Math.max(0, x + mottle * 7 + u * (1-v)*22)),y);
+    const vein = veins[i]! * (succulent ? 0.12 : 1);
+    const pleat = Math.sin(u*49 + mottle*2 + v*4) * (name === "FieldPoppy" ? 0.24 : velvet?0.023:0.055);
+    const relief = velvet ? fibre*0.023 + grain*0.068 : fibre*0.049 + grain*0.035;
+    heights[i] = vein*0.14 + (succulent ? grain*0.015 : relief + pleat);
+    // Pack pigment variation, veins, roughness and markings in one fetch.
+    detail[offset] = byte(0.5 + mottle*0.38 + fibre*(velvet?0.14:0.24) + grain*0.21 + pleat*0.34);
+    detail[offset+1] = byte(vein);
+    detail[offset+2] = byte(0.5 + grain*0.46 + mottle*0.25 - vein*0.25);
+    detail[offset+3] = byte(spots?.[i] ?? 0);
+  }
+  for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
+    const i = y*size+x;
+    const dx = heights[i+(x<size-1?1:0)]! - heights[i-(x>0?1:0)]!;
+    const dy = heights[i+(y<size-1?size:0)]! - heights[i-(y>0?size:0)]!;
+    const len = Math.hypot(dx,dy,1);
+    normal[i*4] = byte(0.5-dx*0.5/len);
+    normal[i*4+1] = byte(0.5-dy*0.5/len);
+    normal[i*4+2] = byte(0.5+0.5/len);
+    normal[i*4+3] = 255;
+  }
+  function make(data: Uint8Array) {
+    const map = new DataTexture(data,size,size,RGBAFormat,UnsignedByteType);
+    map.magFilter=LinearFilter;
+    map.minFilter=LinearMipmapLinearFilter;
+    map.generateMipmaps=true;
+    map.needsUpdate=true;
+    return map;
+  }
+  const maps = { detail:make(detail), normal:make(normal) };
+  return { ...maps, dispose() { maps.detail.dispose(); maps.normal.dispose(); } };
 }

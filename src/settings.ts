@@ -15,6 +15,15 @@ export type FlowerSettings = FlowerPreset & ShapeSettings & {
   materialRadialFloor: number;
   wireframe: boolean;
   motionMode: MotionMode;
+  windStrength: number;
+  windSpeed: number;
+  windDirection: number;
+  windGusts: number;
+  windFrequency: number;
+  windFlutter: number;
+  materialStyle: "Botanical" | "Smooth" | "Veined";
+  bloomSpeed: number;
+  materialDetail: number;
   petalRandomness: number;
   radialLengthRamp: number;
   variationSeed: number;
@@ -36,8 +45,8 @@ export function createSettings(): FlowerSettings {
   return {
     ...preset,
     ...shapeFor(preset.name),
-    segments: 64,
-    widthSegments: 32,
+    segments: 30,
+    widthSegments: 14,
     materialSparkleIntensity: 0.18,
     materialHueShift: 0,
     materialRadialInner: 1.08,
@@ -47,11 +56,20 @@ export function createSettings(): FlowerSettings {
     materialRadialFloor: 0.35,
     wireframe: false,
     motionMode: "sway",
+    windStrength: 0.85,
+    windSpeed: 1,
+    windDirection: 25,
+    windGusts: 0.85,
+    windFrequency: 1.35,
+    windFlutter: 1,
+    materialStyle: "Botanical",
+    bloomSpeed: 1,
+    materialDetail: 1,
     petalRandomness: 0.07,
     radialLengthRamp: 0.22,
     variationSeed: 1,
     petalClearance: 0.045,
-    closedScale: 0.5,
+    closedScale: 0.59,
     deintersectionRadius: 0.85,
     deintersectionStrength: 0.4,
     collisionScale: 0.01,
@@ -61,7 +79,31 @@ export function createSettings(): FlowerSettings {
   };
 }
 
+export const FORMS = ["Natural", "Airy", "Full"] as const;
+export type Form = typeof FORMS[number];
+
+export function fixedCount(name: string) {
+  return name === "StargazerLily" || name === "PassionFlower";
+}
+
+/** Shape presets always start from the species proportions, preserving
+ * independent pigment, lighting, wind and animation edits. */
+export function formFor(preset: FlowerPreset, form: Form) {
+  const bias = form === "Natural" ? 0 : form === "Full" ? 1 : -1;
+  const step = ["FieldPoppy","GardenCosmos"].includes(preset.name) ? 2 : 1;
+  const count = Math.round(preset.instanceCount * (1 + bias * 0.26) / step) * step;
+  return {
+    instanceCount: fixedCount(preset.name) ? preset.instanceCount : Math.min(300, Math.max(4, count)),
+    length: preset.length * (1 - bias * 0.045),
+    width: preset.width * (1 + bias * 0.13),
+  };
+}
+
 export function assignPreset(settings: FlowerSettings, preset: FlowerPreset): void {
   Object.assign(settings, preset, shapeFor(preset.name));
+  settings.closedScale = preset.name === "FieldPoppy" ? 0.46 : 0.59;
+  const dense = preset.instanceCount >= 100;
+  settings.segments = dense ? 30 : 48;
+  settings.widthSegments = dense ? 14 : ['FieldPoppy','GardenCosmos','CopperRose','SoftPeony'].includes(preset.name) ? 48 : 32;
   settings.petalRandomness=['GardenChrysanthemum','SoftPeony'].includes(preset.name)?0.18:preset.name.includes('Dahlia')?0.14:0.07;
 }

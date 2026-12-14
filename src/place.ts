@@ -23,9 +23,6 @@ export function writeInstances(mesh: InstancedMesh, settings: FlowerSettings): n
   const radialValues = new Float32Array(300);
   const attachmentValues = new Float32Array(300);
   const heightValues = new Float32Array(300);
-  const orchidAngles = new Float32Array(300);
-  const orchidOffsets = new Float32Array(900);
-  const orchidScales = new Float32Array(900);
 
   let index = 0;
   for (let ring = 0; ring < whorls.length; ring += 1) {
@@ -93,28 +90,12 @@ export function writeInstances(mesh: InstancedMesh, settings: FlowerSettings): n
         baseScale * widthVariation,
       );
 
-      if (architecture.kind === "orchid") {
-        const tepalAngles = [-1.35, 1.35, 0, -2.4, 2.4];
-        const isPetal = index < 2;
-        const isDorsal = index === 2;
-        const tepalAngle = tepalAngles[index % 5] ?? 0;
-        position.set(-Math.sin(tepalAngle) * radius, 0.16 + y + Math.cos(tepalAngle) * radius, isPetal ? 0.08 : -0.08);
-        rotation.set(-0.95, 0, tepalAngle, "ZXY");
-        orchidAngles[index] = tepalAngle;
-        quaternion.setFromEuler(rotation);
-        const width = isPetal ? 1.5 : isDorsal ? 0.9 : 0.82;
-        const length = isPetal ? 0.95 : isDorsal ? 0.9 : 0.86;
-        scale.set(width, length, width);
-      } else {
-        position.set(Math.sin(angle) * radius, y, Math.cos(angle) * radius);
-        rotation.set(0, yaw, roll);
-        quaternion.setFromEuler(rotation);
-      }
+      position.set(Math.sin(angle) * radius, y, Math.cos(angle) * radius);
+      rotation.set(0, yaw, roll);
+      quaternion.setFromEuler(rotation);
 
       attachmentValues[index] = radius;
       heightValues[index] = position.y;
-      orchidOffsets.set([position.x, position.y, position.z], index * 3);
-      orchidScales.set([scale.x, scale.y, scale.z], index * 3);
 
       matrix.compose(position, quaternion, scale);
       mesh.setMatrixAt(index, matrix);
@@ -124,11 +105,9 @@ export function writeInstances(mesh: InstancedMesh, settings: FlowerSettings): n
 
   mesh.instanceMatrix.needsUpdate = true;
   // One interleaved instance buffer stays within WebGPU's eight-buffer baseline.
-  const metadata = new Float32Array(300 * 10);
+  const metadata = new Float32Array(300 * 3);
   for (let i = 0; i < 300; i++) {
-    metadata.set([radialValues[i]!, attachmentValues[i]!, heightValues[i]!, orchidAngles[i]!,
-      orchidOffsets[i*3]!, orchidOffsets[i*3+1]!, orchidOffsets[i*3+2]!,
-      orchidScales[i*3]!, orchidScales[i*3+1]!, orchidScales[i*3+2]!], i * 10);
+    metadata.set([radialValues[i]!, attachmentValues[i]!, heightValues[i]!], i * 3);
   }
   let buffer = instanceBuffers.get(mesh.geometry);
   if (buffer) {
@@ -136,9 +115,9 @@ export function writeInstances(mesh: InstancedMesh, settings: FlowerSettings): n
     buffer.needsUpdate = true;
     return count;
   }
-  buffer = new InstancedInterleavedBuffer(metadata, 10);
+  buffer = new InstancedInterleavedBuffer(metadata, 3);
   instanceBuffers.set(mesh.geometry, buffer);
-  for (const [name, size, offset] of [["radialT",1,0],["attachmentRadius",1,1],["attachmentHeight",1,2],["tepalAngle",1,3],["petalOffset",3,4],["petalScale",3,7]] as const) {
+  for (const [name, size, offset] of [["radialT",1,0],["attachmentRadius",1,1],["attachmentHeight",1,2]] as const) {
     mesh.geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, size, offset));
   }
   mesh.computeBoundingSphere();

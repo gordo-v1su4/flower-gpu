@@ -1,8 +1,8 @@
 # Flora GPU
 
-Nine independent procedural flowers with editable petal surfaces, reversible blooming, and an optional photographic presentation. Built with Three.js 0.184, WebGPU/TSL, TypeScript, Vite, and Bun.
+Fourteen procedural specimens with editable petal surfaces, directional wind, mouse interaction and reversible blooming. Built with Three.js 0.184, WebGPU/TSL, TypeScript, Vite and Bun.
 
-This is the accepted November 14, 2026 review checkpoint. The user approved stopping geometry refinement here, finishing the material pass, and documenting remaining work. It is a real-time procedural study, not a claim of finished botanical photorealism or collision-free geometry.
+The collection extends the [November 14, 2026 review checkpoint](docs/rebuild-checkpoint-2026-11-14.md). Petal shapes, wind response, venation and pigmentation are procedural approximations. Some petals can still intersect during bloom.
 
 ## Run and verify
 
@@ -21,14 +21,15 @@ A WebGPU-capable browser is recommended. `document.body.dataset.backend` reports
 ## Controls
 
 - Select flowers directly, with Previous/Next, or the arrow keys. Specimens retain edits when switching during the current page session and never morph into other species. Reload restores the last species name, but not all parameter edits.
-- The default inspection view is **Top**. **Stage → Inspection views** provides Front, Side, Top, Below, Three quarter, and Free orbit. Below is useful for transmitted light, vein detail, and problematic attachments.
-- **Growth** provides Closed Bud, Half Bloom, Full Bloom, and continuous Progress. Closing folds before reducing the head around its base; opening reverses this. Stem and leaves stay attached.
-- **Sway**, **Bloom**, and **Orbit** control animation; Space pauses/resumes it.
-- **Stage → Photography → Photographic camera** enables the perspective setup. Soft studio, Backlit, and Daylight have separate key, back, fill, environment, angle, and height controls. Environment adjusts HDR illumination/reflections separately from fill. Backlit follows the viewing camera as a material diagnostic, rather than representing a fixed studio lamp.
-- Optional **Depth of field** has Focus offset, Focus range, and Lens blur. Focus starts near the head and may need adjustment per species/angle. Orthographic inspection stays sharp and bypasses photographic post-processing.
-- **Contact shading** adds half-resolution screen-space AO with denoising. Disable it and DOF for the lower-cost direct rendering path.
-- **Material → Surface** exposes Roughness, Translucency, and Specular. Translucency combines approximate diffuse subsurface scattering with a small refractive transmission term. It is not alpha transparency. Backlighting shows it most clearly; environment reflections primarily affect sheen/highlights.
-- Geometry, proportions, seeded variation, and colors remain editable. The curve editor is a longitudinal guide, not an exact preview of the full two-dimensional outline. Dedicated species surfaces do not map every legacy outline/cup parameter one-to-one.
+- **Botanical studio** toggles all controls. **Flower form** offers Natural, Airy and Full proportions. Manual changes to length, width or petal count show Custom. The lily has six tepals and the passionflower has ten. These counts stay fixed across forms.
+- The default inspection view is **Top**. Drag to orbit or scroll to zoom. **Stage → Inspection views** provides Front, Side, Top, Below, Three quarter and Free orbit without interrupting playback.
+- **Growth** provides Closed Bud, Half Bloom, Full Bloom and continuous Progress. The bud expands and unfolds together. Closed Size defaults to 59% of the head scale and 46% for the poppy. Most species also fold into rounded shells around a smaller core.
+- **Wind** bends the stem, moves the attached leaves and head, and ripples the petal tips. Strength, speed, direction and gusts control the whole plant. Petal flutter and Frequency (Hz) control the individual petals. Adjusting a wind slider while paused starts Wind. A lighter breeze accompanies Bloom and Orbit.
+- **Mouse flutter** bends nearby petals during hover and drag, even with playback paused. The response decays when the pointer stops. Reduced motion starts with mouse flutter disabled.
+- **Bloom** cycles between bud and flower with a longer pause at full bloom. **Growth → Bloom speed** changes the playback rate. **Orbit** turns the flower in the current view. Space pauses and resumes playback. Reduced motion starts paused.
+- **Light setup** switches between Soft studio, Backlit and Daylight in every view. Backlit follows the camera. **Stage → Lighting** adjusts exposure, key, back, fill, environment, angle and height.
+- **Petal finish** switches between Botanical, Veined and Smooth. **Translucency** controls backlighting and partial transparency, with greater opacity along veins and at the base. **Material → Surface** adjusts texture detail, vein contrast, roughness and specular highlights. Procedurally generated maps combine branching veins, fine fibers, pigment variation and surface relief. The lily has a separate freckle mask.
+- **Advanced** contains geometry, proportions, seeded variation and curvature. The curve editor shows the longitudinal guide. Each species responds differently to outline and cup settings.
 
 ## Species
 
@@ -36,42 +37,51 @@ A WebGPU-capable browser is recommended. `document.body.dataset.backend` reports
 | --- | --- |
 | Copper Rose | 21 nested cups; small tightly curled center, larger outer petals, top-quarter lip roll, root-pivot proportions |
 | Velvet Dahlia | 160 cupped petals including 48 small folded center petals; staggered cascading layers |
-| Sunburst Dahlia | 144 petals using the dahlia family with an independent cultivar preset |
+| Sunburst Dahlia | 108 swept, rolled rays on a low, spreading flower head |
 | Soft Peony | 64 broad rounded petals; common template scaled from the bottom, offset layers, opening outer petals, recessed stamens |
 | Chrysanthemum | 144 narrow curved petals with length/width variation |
-| Wild Orchid | Dedicated tepal/lip surfaces and column anatomy |
-| Stargazer Lily | Six tepals and separate flower anatomy |
+| Stargazer Lily | Two layers of three recurved tepals around raised stamens |
 | Passion Flower | Petals, corona filaments, and retracting central anatomy |
 | Stone Rosette | 24 thicker green leaves with a raised layered profile |
+| Field Poppy | Four rippled petals in opposing pairs around dark stamens and a ribbed capsule |
+| Oxeye Daisy | 26 ivory rays around a domed disk of golden florets |
+| Sunflower | 14 shorter rays inside two rings of 21 broad golden rays and 1,080 disk florets |
+| Garden Cosmos | Eight pleated pink petals in alternating layers with notched rims and a small yellow disk |
+| Pompon Mum | 288 individually curled florets forming a peach and cream dome |
+| Sacred Lotus | Three staggered rings of pink-edged petals, a tapered seed head and golden stamens |
 
 ## Structure
 
 - `src/specimens.ts`: independent settings, switching, and resource ownership.
 - `src/speciesSurfaces.ts`, `src/surface.ts`: species evaluators and rose/dahlia surfaces.
-- `src/prepareSurface.ts`, `src/surface.worker.ts`: twelve morph poses prepared off the main thread, interpolated on the GPU.
+- `src/prepareSurface.ts`, `src/surface.worker.ts` prepare poses and normals off the main thread. GPU interpolation uses seven poses for specimens with at least 100 petals and twelve for smaller counts. The open pose is the base mesh. All other poses use relative offsets so wind and pointer motion persist after the first preview.
 - `src/contacts.ts`: sampled surface contact checks and bounded relaxation.
 - `src/surfaceFlower.ts`, `src/anatomy.ts`, `src/passionflower.ts`: rendering ownership and supporting anatomy.
 - `src/petalMaterial.ts`, `src/surfaceTextures.ts`: locally generated pigment, vein, normal, and roughness detail.
-- `src/photography.ts`, `src/main.ts`: post-processing, lighting, and inspection cameras.
+- `src/wind.ts`, `src/playback.ts` and `src/flowerCenters.ts` handle directional gusts, bloom timing and instanced flower centers.
+- `src/lighting.ts`, `src/main.ts` manage lighting and inspection cameras. `src/petalBrush.ts` tracks the pointer in screen coordinates.
 - `src/gui.ts`, `src/presets.ts`: studio controls and specimen defaults.
 
 The older `flowerMaterial.ts`/`place.ts` path remains as legacy/reference code; it is not the active independent-species surface pipeline.
 
 ## Remaining issues and next work
 
-1. **Intersections remain.** Cupped dahlia edges can cross the middle/underside of the next petal and resemble a vein. Rose curls and intermediate poses retain overlaps too. The sampled contact cage and bounded relaxation are not continuous collision detection. Diagnostic contact counts are proximity counts, not proof that the visible mesh is clean. Peony deliberately skips generic relaxation to preserve its template (`contacts: -1` means unmeasured).
+1. **Clearance.** The lily and cosmos use alternating heights where adjacent petals overlap in projection. Passionflower petals stay in separate angular sectors. Extreme wind and shape edits can still cause intersections. Contact counts measure proximity at sample points. A count of -1 indicates skipped sampling.
 2. **Underside and flower base.** Roots are anchored inside the receptacle, but the transition can expose a pinched/folded neck, center-bottom pieces, or an artificial calyx. Inspect from Below and Side before another attachment pass.
-3. **Rose profile and edges.** The side profile remains imperfect. Some rims are angular, some layers too regular, and outer petals may benefit from more natural edge/length variation. Preserve this checkpoint before another geometry pass: the user explicitly asked to stop reshaping it.
-4. **Material approximation.** Scattering is an inexpensive view/light approximation, not measured multilayer transport or volumetric SSS. Strong backlight can wash out pigment and fail to reproduce overlapping-petal shadows. Veins can be too pronounced underneath. Rose highlights were softened, but grazing reflections can still look sharp or waxy. Species need further roughness, thickness, texture, and lighting auditions.
-5. **Post-processing.** Screen-space AO can create halos/noise and misses off-screen occluders. Its scene depth pass uses no MSAA to avoid a native WebGPU multisampled-depth shader incompatibility, so thin edges can alias. Optional DOF can obscure detail and requires focus adjustment.
-6. **Botanical refinement.** Peony layer repetition/central anatomy, dahlia center packing, chrysanthemum irregularity, orchid lip/closure, lily volume, and passionflower filament clearance remain appropriate subjects for later review. Finite surfaces and successful playback do not establish botanical accuracy.
-7. **Preparation cost.** Dense dahlias took roughly 5–8 seconds to prepare twelve poses in the reviewed browser. Workers keep this off the main thread, but high petal counts and repeated edits still cause waits and substantial memory use. No isolated GPU timing or mobile performance guarantee is provided.
-8. **Asset provenance.** Petal maps are generated by this project. User images are modeling references, not redistribution licenses. The inherited `public/environments/studio.hdr` predates this rebuild; its source/license is not recorded and should be established or replaced before asset reuse outside this project. Do not assume it is CC0.
-9. **Framing.** Fixed inspection framing is not fitted independently to every species or custom parameter set. Large blooms can extend behind the controls panel. Camera composition and per-species DOF focus need another presentation pass.
+3. **Rose profile and edges.** The higher central spiral and rolled guard petals are procedural. Large curve edits can still produce angular rims.
+4. **Material approximation.** The renderer approximates scattering and thin tissue with shading and opacity. Draw order favors the top view. Strong backlighting can wash out pigment and some overlapping petals can look too opaque from below.
+5. **Botanical refinement.** Peony layer repetition, dahlia center packing, chrysanthemum irregularity and passionflower filament clearance remain areas for review.
+6. **Preparation cost.** Dense flowers show the open pose first while a worker prepares the remaining poses and normals. Wind and orbit can run during this preview. Bloom playback starts when all poses are ready. High segment counts and repeated edits can still take several seconds and substantial memory.
+7. **Asset provenance.** This project generates the petal maps. The inherited `public/environments/studio.hdr` predates this rebuild. Establish the source and license before reusing the asset outside this project.
+8. **Framing.** Fixed inspection framing can let large blooms extend behind the controls panel.
 
 No physics simulation, engine migration, DLSS integration, or external rendering service was added.
 
 ## Verification
+
+The current suite includes directional wind, pause and resume timing, preview consistency, deterministic texture generation and anchored surfaces for every specimen. Run `bun test` and `bun run build`.
+
+### November 2026 checkpoint
 
 The checkpoint passes **32 tests** and `bun run build`. Tests cover edit/resource ownership, finite anchored surfaces through bloom, triangle contact behavior, peony template proportions, dahlia stagger, orchid bud area, and rose width/curve/height/proportion controls. Browser review covers top, side, front, below, closed, half, and open states. Local ignored screenshots are in `evidence/rebuild/`; `release-*` captures supersede older comparisons for rose, dahlias, and peony. See [the detailed checkpoint](docs/rebuild-checkpoint-2026-11-14.md).
 

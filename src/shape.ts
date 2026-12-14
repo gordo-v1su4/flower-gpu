@@ -34,6 +34,16 @@ export function shapeFor(name: string): ShapeSettings {
   let inner = [0.1, 0.3, 0.5, 0.8], outer = [0.5, 1.1, 1.5, 1.8];
   let heights = [0.12, 0.1, 0.04, 0], span = 0.35, cup = 0.32;
   switch (kind) {
+    case "lotus":
+      inner = [1.13,0.83,0.38,0.11]; outer = [1.46,1.68,1.48,1.04];
+      heights = [0.075,0.055,0.032,0.012]; span = 0.075; cup = 0.33; break;
+    case "poppy":
+      inner = [1.32, 1.12, 0.62, 0.72]; outer = [1.45, 1.4, 1.12, 1.24];
+      heights = [0.04, 0.03, 0.02, 0.01]; span = 0.04; cup = 0.22; break;
+    case "ray":
+      inner = [1.49, 1.53, 1.29, 1.52]; outer = [1.53, 1.62, 1.56, 1.95];
+      if (name === "GardenCosmos") inner = outer = [1.36, 1.45, 1.02, 1.24];
+      heights = [0.05, 0.04, 0.03, 0.02]; span = 0.04; cup = 0.2; break;
     case "rose":
       inner = [0.8, 0.02, 0.05, 0.35]; outer = [1.15, 0.15, 0.6, 1.7];
       heights = [0.2, 0.18, 0.06, 0.02]; span = 0.24; cup = 0.5; break;
@@ -50,14 +60,11 @@ export function shapeFor(name: string): ShapeSettings {
       inner = [0.55, 0.7, 1, 0.95]; outer = [1.15, 1.4, 1.65, 1.5];
       heights = [0.3, 0.24, 0.12, 0.03]; span = 0.18; cup = 0.25; break;
     case "lily":
-      inner = outer = [0.55, 0.85, 1.65, 2.9];
+      inner = [0.85, 1.06, 1.57, 2.73]; outer = [1, 1.28, 1.95, 2.98];
       heights = [0.015, 0.015, 0.015, 0.015]; span = 0.01; cup = 0.22; break;
     case "passion":
       inner = outer = [1.2, 1.65, 1.65, 1.5];
       heights = [0.03, 0.03, 0.03, 0.03]; span = 0.01; cup = 0.12; break;
-    case "orchid":
-      inner = outer = [0.65, 0.8, 1, 1.25];
-      heights = [0, 0, 0, 0]; span = 0; cup = 0.18; break;
   }
   return Object.fromEntries([
     ...INNER_KEYS.map((key, i) => [key, inner[i]]),

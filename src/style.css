@@ -232,6 +232,22 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 #loading span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: breathe 1.2s ease-in-out infinite alternate; }
 #loading[hidden] { display: none; }
+#preparing {
+  display: none;
+  position: fixed;
+  z-index: 3;
+  top: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--ink);
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: var(--surface);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.is-ready:is([data-preparing="true"], [data-preparing="poses"]) #preparing { display: block; }
 @keyframes breathe { to { opacity: 0.3; } }
 #status {
   position: fixed;
@@ -303,6 +319,14 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   box-shadow: none;
 }
 .lil-gui .lil-controller.preset-choice button:hover, .lil-gui .lil-controller.stage-choice button:hover { background: #30252b; }
+.lil-gui .specimen-list:not(.lil-closed) > .lil-children {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.lil-gui .specimen-list .preset-choice button {
+  padding-left: 15px;
+  background-image: radial-gradient(circle at 6px center, var(--petal) 3px, transparent 3.5px);
+}
 .lil-gui .lil-controller.preset-choice.is-current button, .lil-gui .lil-controller.stage-choice.is-current button {
   background: #38252e;
   color: var(--ui-pink-bright);

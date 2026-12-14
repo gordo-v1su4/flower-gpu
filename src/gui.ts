@@ -1,10 +1,10 @@
 import GUI, { type Controller } from "lil-gui";
 import { PRESETS } from "./presets";
-import { type FlowerSettings, type MotionMode } from "./settings";
+import { FORMS, fixedCount, formFor, type Form, type FlowerSettings, type MotionMode } from "./settings";
 import type { FlowerView } from "./flowerMaterial";
 import { createCurveEditor } from "./curveEditor";
-import { photoSettings } from "./photography";
-import { photographic } from "./petalMaterial";
+import { lightingSettings } from "./lighting";
+import { interaction } from "./petalBrush";
 
 
 type RefreshKind = "mesh" | "instances" | "material" | "uniform";
@@ -12,7 +12,7 @@ type BackdropName = "black" | "gray";
 
 type Panel = {
   refresh: () => void;
-  tickPreset: (now: number) => void;
+  updateProgress: () => void;
 };
 
 type Choice = {
@@ -23,13 +23,18 @@ type Choice = {
 const DESCRIPTIONS: Record<string, string> = {
   VelvetDahlia: "Cupped velvet petals peel away from a dense cluster of small folded center petals.",
   SoftPeony: "Broad, cupped pink ruffles surround an open cluster of golden stamens.",
-  WildOrchid: "Five sculpted tepals surround a golden-throated lip and a pale central column.",
   GardenChrysanthemum: "Slender, curling petals rise through a tall, densely layered center.",
-  SunburstDahlia: "Pointed golden petals radiate in precise layers with warm, luminous edges.",
+  PomponChrysanthemum: "Hundreds of tiny fluted petals spiral over a rounded peach and cream dome.",
+  SacredLotus: "Three staggered rings of pink-tipped petals rise around a golden seed head.",
+  SunburstDahlia: "Long golden petals roll into narrow quills that curve away from the center.",
   StoneRosette: "Waxy spoon-shaped leaves spiral into a compact botanical rosette.",
   StargazerLily: "Six speckled, recurved tepals frame a crown of pollen-rich stamens.",
   PassionFlower: "Lavender-white petals frame a blue-purple corona and raised central crown.",
   CopperRose: "Copper-toned petals wrap a raised heart in an elegant spiral whorl.",
+  FieldPoppy: "Four crinkled scarlet petals open in pairs around a green capsule and dark stamens.",
+  OxeyeDaisy: "Two staggered rows of white rays surround a dome of golden florets.",
+  Sunflower: "Golden rays frame a broad disk of interlocking seed spirals.",
+  GardenCosmos: "Eight fluted pink petals with notched tips fan out from a small golden center.",
 };
 
 export function createPanel(
@@ -41,6 +46,8 @@ export function createPanel(
   const controllers: Controller[] = [];
   const curveEditors: ReturnType<typeof createCurveEditor>[] = [];
   const presetNames = PRESETS.map((preset) => preset.name);
+  const total = document.querySelector("#flower-total");
+  if (total) total.textContent = String(presetNames.length).padStart(2, "0");
   const selection = { preset: settings.name };
   const presetRows: Choice[] = [];
   const backdropRows: Choice[] = [];
@@ -74,6 +81,14 @@ export function createPanel(
 
   const apply = (kind: RefreshKind, key?: keyof FlowerSettings): void => {
     if (key === "animation") { settings.motionMode = "off"; updateInterface(); }
+    if (key?.startsWith("wind") && settings.motionMode === "off") {
+      armed = settings.motionMode = "sway";
+      refresh();
+    }
+    if (key === "instanceCount" || key === "width" || key === "length") {
+      updateForm();
+      updateInterface();
+    }
     if (key) writeUniform(key);
     switch (kind) {
       case "mesh":
@@ -99,6 +114,7 @@ export function createPanel(
   };
 
   const refresh = (): void => {
+    updateForm();
     for (const controller of controllers) controller.updateDisplay();
     for (const editor of curveEditors) editor.refresh();
     updateInterface();
@@ -125,7 +141,7 @@ export function createPanel(
   const paintAccent = (): void => {
     accentRoot?.style.setProperty("--accent", settings.materialColorTop);
     accentRoot?.style.setProperty("--accent-deep", settings.materialColorBottom);
-    document.documentElement.style.setProperty("--accent", settings.materialColorTop);
+    document.documentElement.style.setProperty("--accent", `color-mix(in srgb, ${settings.materialColorTop} 72%, white)`);
     document.documentElement.style.setProperty("--accent-deep", settings.materialColorBottom);
   };
 
@@ -136,7 +152,6 @@ export function createPanel(
   };
 
   const startPreset = (name: string): void => { finishPreset(name); };
-  const tickPreset = (_now: number): void => {};
 
   const stepPreset = (direction: 1 | -1): void => {
     const index = presetNames.indexOf(selection.preset);
@@ -216,44 +231,62 @@ export function createPanel(
 
   const gui = new GUI({ title: "Botanical studio" });
   gui.domElement.id = "studio-panel";
+  gui.domElement.querySelector(":scope > .lil-title")?.remove();
   accentRoot = gui.domElement;
+  controllers.push(gui.add(settings, "materialStyle", ["Botanical", "Veined", "Smooth"])
+    .name("Petal finish").onChange(() => flower.updateMaterial()));
+  gui.add(lightingSettings, "lighting", ["Soft studio", "Backlit", "Daylight"]).name("Light setup");
+  number(gui, "materialTransmission", 0, 1, 0.01, "Translucency", "material");
+  const wind = gui.addFolder("Wind");
+  wind.add(interaction, "enabled").name("Mouse flutter");
+  number(wind, "windStrength", 0, 1.5, 0.01, "Strength", "uniform");
+  number(wind, "windDirection", 0, 360, 1, "Direction (°)", "uniform");
+  number(wind, "windFlutter", 0, 2, 0.01, "Petal flutter", "uniform");
+  number(wind, "windFrequency", 0.2, 4, 0.05, "Frequency (Hz)", "uniform");
+  number(wind, "windSpeed", 0.1, 2.5, 0.05, "Speed", "uniform");
+  number(wind, "windGusts", 0, 1.5, 0.01, "Gusts", "uniform");
   const flowers = gui.addFolder("Flowers");
+  flowers.domElement.classList.add("specimen-list");
   for (const preset of PRESETS) {
     const choice = flowers.add({ pick: () => startPreset(preset.name) }, "pick").name(presetLabel(preset.name));
     choice.domElement.classList.add("preset-choice");
+    choice.domElement.style.setProperty("--petal", preset.materialColorTop);
     presetRows.push({ name: preset.name, row: choice.domElement });
   }
-  const settingsFolder = gui.addFolder("Settings");
-  settingsFolder.add({ prevPreset: () => stepPreset(-1) }, "prevPreset").name("Previous");
-  settingsFolder.add({ nextPreset: () => stepPreset(1) }, "nextPreset").name("Next");
-  settingsFolder.add({ copySettings }, "copySettings").name("Copy Settings");
-  settingsFolder.add({ pasteSettings }, "pasteSettings").name("Paste Settings");
-  const stage = gui.addFolder("Stage");
-  const photo = stage.addFolder("Photography");
-  photo.add(photoSettings,"enabled").name("Photographic camera").onChange((enabled:boolean)=>{
-    photographic.value=enabled?1:0;
-    if(enabled) window.dispatchEvent(new CustomEvent('flower-photograph'));
-    else window.snapFlowerView('top');
+  const form = { current: "Natural" };
+  const shape = gui.add(form, "current", [...FORMS,"Custom"]).name("Flower form").onChange((value: Form) => {
+    const preset = PRESETS.find(p => p.name === settings.name)!;
+    Object.assign(settings, formFor(preset,value));
+    flower.updateInstances();
+    refresh();
   });
-  photo.add(photoSettings,"depthOfField").name("Depth of field").onChange(()=>window.snapFlowerView("home"));
-  photo.add(photoSettings,"exposure",0.4,1.8,0.01).name("Exposure");
-  photo.add(photoSettings,"focusOffset",-2,2,0.01).name("Focus offset");
-  photo.add(photoSettings,"focusRange",0.2,3,0.01).name("Focus range");
-  photo.add(photoSettings,"bokeh",0,2,0.05).name("Lens blur");
-  photo.add(photoSettings,"contactShading").name("Contact shading");
-  photo.add(photoSettings,"contactStrength",0,0.8,0.01).name("Contact strength");
-  photo.add(photoSettings,"contactRadius",0.03,0.4,0.01).name("Contact radius");
-  const lighting=photo.addFolder("Lighting");
-  lighting.add(photoSettings,"lighting",['Soft studio','Backlit','Daylight']).name("Light setup");
-  lighting.add(photoSettings,"keyStrength",0,2,0.01).name("Key light");
-  lighting.add(photoSettings,"rimStrength",0,2,0.01).name("Back light");
-  lighting.add(photoSettings,"fillStrength",0,2,0.01).name("Soft fill");
-  lighting.add(photoSettings,"environmentStrength",0,2,0.01).name("Environment");
-  lighting.add(photoSettings,"lightAngle",-180,180,1).name("Light angle");
-  lighting.add(photoSettings,"lightElevation",5,85,1).name("Light height");
+  shape.domElement.querySelector("option:last-child")?.setAttribute("disabled", "");
+  const count = number(gui, "instanceCount", 1, 300, 1, "Petal count", "instances");
+  function updateForm() {
+    const preset = PRESETS.find(p => p.name === settings.name)!;
+    const fixed = fixedCount(settings.name);
+    count.disable(fixed).name(fixed ? "Petal count (fixed)" : "Petal count");
+    count.min(Math.max(4,Math.floor(preset.instanceCount * 0.4)))
+      .max(Math.min(300,preset.instanceCount * 2)).step(settings.name==="GardenCosmos" ? 2 : 1);
+    form.current = FORMS.find(value => {
+      const base = formFor(preset,value);
+      return settings.instanceCount === base.instanceCount && settings.length === base.length && settings.width === base.width;
+    }) ?? "Custom";
+    shape.updateDisplay();
+  }
+  const stage = gui.addFolder("Stage");
+
+  const lighting=stage.addFolder("Lighting");
+  lighting.add(lightingSettings,"exposure",0.4,1.8,0.01).name("Exposure");
+  lighting.add(lightingSettings,"keyStrength",0,2,0.01).name("Key light");
+  lighting.add(lightingSettings,"rimStrength",0,2,0.01).name("Back light");
+  lighting.add(lightingSettings,"fillStrength",0,2,0.01).name("Soft fill");
+  lighting.add(lightingSettings,"environmentStrength",0,2,0.01).name("Environment");
+  lighting.add(lightingSettings,"lightAngle",-180,180,1).name("Light angle");
+  lighting.add(lightingSettings,"lightElevation",5,85,1).name("Light height");
   const views = stage.addFolder("Inspection views");
   for (const [label, view] of [["Front", "front"], ["Side", "right"], ["Top", "top"], ["Below", "underneath"], ["Three quarter", "threeQuarter"], ["Free orbit", "home"]] as const) {
-    views.add({view() { settings.motionMode = "off"; flower.syncUniforms(); refresh(); window.snapFlowerView(view); }}, "view").name(label);
+    views.add({view() { window.snapFlowerView(view); }}, "view").name(label);
   }
   for (const tone of ["black", "gray"] as const) {
     const choice = stage.add({ pick: () => chooseBackdrop(tone) }, "pick").name(tone === "black" ? "Black" : "Medium Gray");
@@ -263,7 +296,8 @@ export function createPanel(
   markChoices();
   paintAccent();
 
-  const petal = gui.addFolder("Petal");
+  const advanced = gui.addFolder("Advanced");
+  const petal = advanced.addFolder("Petal");
   const profileControl = petal.add(settings, "petalProfile", {
     Pointed: "pointed",
     Round: "round",
@@ -278,19 +312,19 @@ export function createPanel(
   });
   controllers.push(profileControl);
   number(petal, "length", 1, 8, 0.01, "Length", "mesh");
-  number(petal, "width", 0.5, 3, 0.01, "Width", "mesh");
+  number(petal, "width", 0.1, 3, 0.01, "Width", "mesh");
   number(petal, "segments", 8, 64, 1, "Length Segments", "mesh");
   number(petal, "widthSegments", 8, 48, 1, "Width Segments", "mesh");
   number(petal, "baseWidth", 0.05, 1, 0.01, "Base Width", "mesh");
   number(petal, "tipWidth", 0.1, 1, 0.01, "Tip Width", "mesh");
   number(petal, "rootLength", 0.02, 0.6, 0.01, "Root Length", "mesh");
   number(petal, "bloomRootRoundness", 0, 1.5, 0.01, "Root Roundness", "mesh");
-  const curvature = gui.addFolder("Curvature");
+  const curvature = advanced.addFolder("Curvature");
   const profileEditor = createCurveEditor(settings, "petal", () => flower.syncUniforms());
   curvature.domElement.querySelector(".lil-children")!.append(profileEditor.element);
   curveEditors.push(profileEditor);
   number(curvature, "petalCup", 0, 1.5, 0.01, "Petal Cup", "uniform");
-  const distribution = gui.addFolder("Distribution");
+  const distribution = advanced.addFolder("Distribution");
   const heightEditor = createCurveEditor(settings, "height", () => flower.updateInstances());
   distribution.domElement.querySelector(".lil-children")!.append(heightEditor.element);
   curveEditors.push(heightEditor);
@@ -305,7 +339,6 @@ export function createPanel(
     },
   }, "randomize").name("Randomize Petals");
   const phyllotaxis = distribution.addFolder("Phyllotaxis");
-  number(phyllotaxis, "instanceCount", 1, 300, 1, "Count", "instances");
   number(phyllotaxis, "phyllotaxisStartRadius", 0, 1, 0.01, "Start Radius", "instances");
   number(phyllotaxis, "phyllotaxisSpacing", 0.01, 0.3, 0.005, "Spacing", "instances");
   number(phyllotaxis, "phyllotaxisExponent", 0.3, 0.8, 0.01, "Exponent", "instances");
@@ -332,13 +365,15 @@ export function createPanel(
     Off: "off",
     Bloom: "bloom",
     Rotate: "rotate",
-    Sway: "sway",
+    Wind: "sway",
   };
   controllers.push(growth.add(settings, "motionMode", motionChoices).name("Mode").onChange((mode: MotionMode) => {
     if (mode !== "off") armed = mode;
+    updateInterface();
   }));
+  number(growth, "bloomSpeed", 0.25, 3, 0.05, "Bloom speed", "uniform");
   number(growth, "closedScale", 0.25, 1, 0.01, "Closed Size", "uniform");
-  number(growth, "animation", 0, 10, 0.01, "Progress", "uniform");
+  const progress = number(growth, "animation", 0, 10, 0.01, "Progress", "uniform");
   number(growth, "animationSpread", 0, 1, 0.01, "Spread", "uniform");
   number(growth, "animationDuration", 0.1, 1, 0.01, "Duration", "uniform");
   number(growth, "animationOrder", 0.2, 3, 0.01, "Order", "uniform");
@@ -379,17 +414,21 @@ export function createPanel(
   number(radial,"materialRadialStrength",0,1,0.01,"Ramp amount","material");
   number(radial,"materialRadialFloor",0.1,1,0.01,"Minimum brightness","material");
   const surface = materialFolder.addFolder("Surface");
+  number(surface, "materialDetail", 0, 2, 0.01, "Texture detail", "material");
+  number(surface, "materialVeinIntensity", 0, 0.4, 0.005, "Vein contrast", "material");
   number(surface, "materialRoughness", 0, 1, 0.01, "Roughness", "material");
-  number(surface, "materialTransmission", 0, 1, 0.01, "Translucency", "material");
   number(surface, "materialSpecular", 0, 1, 0.01, "Specular", "material");
 
-  const debug = gui.addFolder("Debug");
+  const settingsFolder = gui.addFolder("Settings");
+  settingsFolder.add({ copySettings }, "copySettings").name("Copy Settings");
+  settingsFolder.add({ pasteSettings }, "pasteSettings").name("Paste Settings");
+  const debug = advanced.addFolder("Debug");
   track(debug.add(settings, "wireframe").name("Wireframe"), "uniform").onChange((enabled: boolean) => {
     flower.setWireframe(enabled);
   });
   debug.add({ reload: () => location.reload() }, "reload").name("Reload");
 
-  for (const folder of [settingsFolder, stage, petal, curvature, distribution, growth, materialFolder, debug]) folder.close();
+  for (const folder of [settingsFolder, stage, advanced, petal, curvature, distribution, wind, growth, materialFolder, debug]) folder.close();
 
   for (const button of motionButtons) {
     button.addEventListener("click", () => {
@@ -405,9 +444,10 @@ export function createPanel(
   const setPanelOpen = (open: boolean): void => {
     document.body.classList.toggle("panel-hidden", !open);
     panelToggle?.setAttribute("aria-expanded", String(open));
+    window.dispatchEvent(new CustomEvent("flower-panel"));
   };
   panelToggle?.addEventListener("click", () => setPanelOpen(document.body.classList.contains("panel-hidden")));
-  setPanelOpen(!window.matchMedia("(max-width: 900px)").matches);
+  setPanelOpen(!window.matchMedia("(max-width: 1100px)").matches);
 
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-action]")) {
     const action = button.dataset.action;
@@ -428,16 +468,17 @@ export function createPanel(
     step: number,
     label: string,
     kind: RefreshKind,
-  ): void {
+  ): Controller {
     const controller = track(folder.add(settings, key, min, max, step).name(label), kind, key);
     paintRange(controller, min, max);
+    return controller;
   }
 
   function colorControl(folder: GUI, key: ColorKey, label: string): void {
     track(folder.addColor(settings, key).name(label), "material", key);
   }
 
-  return { refresh, tickPreset };
+  return { refresh, updateProgress: () => progress.updateDisplay() };
 }
 
 type NumericKey = {
@@ -474,6 +515,7 @@ function paintRange(controller: Controller, min: number, max: number): void {
 
 function presetLabel(name: string): string {
   if (name === "GardenChrysanthemum") return "Chrysanthemum";
+  if (name === "PomponChrysanthemum") return "Pompon Mum";
   return name.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 

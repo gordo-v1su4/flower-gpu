@@ -25,16 +25,16 @@
       </a>
       <div class="header-actions">
         <button class="text-button" type="button" data-action="reset-view">Reset view</button>
-        <button class="panel-button" type="button" data-action="toggle-panel" aria-expanded="true" aria-controls="studio-panel">
+        <button class="panel-button" type="button" data-action="toggle-panel" aria-label="Studio controls" aria-expanded="true" aria-controls="studio-panel">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14M6 3v4m8 1v4M8 13v4"/></svg>
-          <span>Studio controls</span>
+          <span>Botanical studio</span>
         </button>
       </div>
     </header>
 
     <main class="interface">
       <section class="flower-caption" aria-live="polite">
-        <p class="collection-label"><span id="flower-index">01</span> / 09 <i></i> PROCEDURAL SPECIMEN</p>
+        <p class="collection-label"><span id="flower-index">01</span> / <span id="flower-total"></span> <i></i> PROCEDURAL SPECIMEN</p>
         <h1 id="flower-name">Velvet Dahlia</h1>
         <p id="flower-description">Layered velvet petals unfold in a precise golden-angle whorl.</p>
         <p class="render-detail"><span></span> LIVE GPU SHADERS <b>·</b> <span id="petal-count">110</span> PETALS</p>
@@ -53,13 +53,13 @@
           <button type="button" data-motion="off" aria-label="Pause animation" title="Pause animation">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10"/></svg><span>Pause</span>
           </button>
-          <button type="button" data-motion="sway" class="is-active" aria-pressed="true">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V8m0 4c-5 0-6-3-6-5 4 0 6 2 6 5Zm0-2c4 0 6-3 6-6-4 0-6 2-6 6Z"/></svg><span>Sway</span>
+          <button type="button" data-motion="sway" class="is-active" aria-pressed="true" aria-label="Wind" title="Wind">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h8a2.5 2.5 0 1 0-2.5-2.5M2 10h14a2 2 0 1 0-2-2M4 13h7a2.5 2.5 0 1 1-2.5 2.5"/></svg><span>Wind</span>
           </button>
-          <button type="button" data-motion="bloom" aria-pressed="false">
+          <button type="button" data-motion="bloom" aria-pressed="false" aria-label="Bloom" title="Bloom">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 10C4 9 3 5 4 3c3 0 6 2 6 6Zm0 0c6-1 7-5 6-7-3 0-6 2-6 6Zm0 0c-6 1-7 5-6 7 3 0 6-2 6-6Zm0 0c6 1 7 5 6 7-3 0-6-2-6-6Z"/></svg><span>Bloom</span>
           </button>
-          <button type="button" data-motion="rotate" aria-pressed="false">
+          <button type="button" data-motion="rotate" aria-pressed="false" aria-label="Orbit" title="Orbit">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 7A6 6 0 1 0 16 12M16 3v4h-4"/></svg><span>Orbit</span>
           </button>
         </div>
@@ -70,6 +70,7 @@
       <span>DRAG TO ORBIT</span><i></i><span>SCROLL TO ZOOM</span><i></i><span>← → TO EXPLORE</span>
     </footer>
     <div id="loading" role="status"><span></span>Growing the first bloom…</div>
+    <div id="preparing" role="status">Preparing bloom animation…</div>
     <p id="status" role="alert" hidden></p>
     <script type="module" src="/src/main.ts"></script>
   </body>

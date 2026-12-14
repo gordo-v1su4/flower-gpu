@@ -34,7 +34,6 @@ import { writeInstances } from "./place";
 import { INNER_KEYS, OUTER_KEYS } from "./shape";
 import { PRESETS } from "./presets";
 import { bloomState } from "./bloom";
-import { photographic } from "./petalMaterial";
 import type { PetalProfile } from "./presets";
 import type { FlowerSettings } from "./settings";
 
@@ -55,12 +54,14 @@ function kindFor(name: string): number {
   switch (kind) {
     case "dahlia": return 0;
     case "peony": return 1;
-    case "orchid": return 2;
     case "chrysanthemum": return 3;
     case "rosette": return 4;
     case "lily": return 5;
     case "passion": return 6;
     case "rose": return 7;
+    case "ray":
+    case "lotus":
+    case "poppy": return 6;
   }
 }
 
@@ -197,15 +198,6 @@ export function createFlower(settings: FlowerSettings): FlowerView {
     return smoothstep(0, 1, linear);
   });
 
-  const rotateX = Fn(([position, angle]: [TslNode, TslNode]) => {
-    const cosine = cos(angle);
-    const sine = sin(angle);
-    return vec3(
-      position.x,
-      position.y.mul(cosine).sub(position.z.mul(sine)),
-      position.y.mul(sine).add(position.z.mul(cosine)),
-    );
-  });
   const rotateY = Fn(([position, angle]: [TslNode, TslNode]) => {
     const cosine = cos(angle);
     const sine = sin(angle);
@@ -317,13 +309,6 @@ export function createFlower(settings: FlowerSettings): FlowerView {
     next.y.mulAssign(mix(0.86, 1, bloom));
     next.x.mulAssign(mix(0.9, 1, bloom));
     next.z.mulAssign(mix(0.9, 1, bloom));
-    const orchid = clamp(float(1).sub(abs(kind.sub(2))), 0, 1);
-    const phi = instanceIndex.toFloat().mul(Math.PI * 2).div(instanceCount.max(1));
-    const orchidBudWorld = vec3(sin(phi).mul(closedRadius), along.mul(length).mul(0.94), cos(phi).mul(closedRadius))
-      .sub(attribute("petalOffset", "vec3"));
-    const orchidBudLocal = rotateX(rotateZ(orchidBudWorld, attribute("tepalAngle", "float").negate()), float(0.95))
-      .div(attribute("petalScale", "vec3").max(0.05));
-    next.assign(mix(next, orchidBudLocal, orchid.mul(float(1).sub(bloom))));
     const wind = sin(swayTime.mul(1.15).add(hashA().mul(1.8)))
       .mul(swayStrength)
       .mul(pow(along, 1.7))
@@ -409,11 +394,11 @@ export function createFlower(settings: FlowerSettings): FlowerView {
   material.positionNode = origin;
   material.normalNode = normalFlat;
   material.colorNode = shaded;
-  material.emissiveNode = emissiveNode.mul(mix(1,0.06,photographic));
+  material.emissiveNode = emissiveNode;
   material.roughnessNode = clamp(roughness.add(fiber.mul(0.5).add(0.5).mul(0.035)), 0.08, 1);
-  material.metalnessNode = metalness.mul(float(1).sub(photographic));
+  material.metalnessNode = metalness;
   material.iorNode = ior;
-  material.transmissionNode = mix(transmission,0.07,photographic);
+  material.transmissionNode = transmission;
   material.thicknessNode = thickness.mul(thickMask);
   material.attenuationDistance = settings.materialAttenuationDistance;
   material.attenuationColor = attenuationColor;

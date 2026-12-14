@@ -44,8 +44,9 @@ export function evaluateSurface(s: FlowerSettings, a: Attachment, u: number, v: 
   if(v===0) return [a.radius*Math.sin(a.angle),a.height,a.radius*Math.cos(a.angle)];
   const rose = s.name === "CopperRose";
   const core=!rose&&a.ring<3;
-  const threshold = Math.pow(1-a.t,s.animationOrder)*s.animationSpread*0.68;
-  const bloom = smooth(clamp((progress-threshold)/Math.max(0.05,1-threshold)));
+  const delay = Math.pow(1-a.t,s.animationOrder)*s.animationSpread;
+  const bias=0.39-delay+0.46*(0.5-v)+s.animationJitter*Math.sin(a.id*7.77);
+  const bloom = smooth(progress + progress*(1-progress)*clamp(bias,-0.94,0.94));
   const key=`${a.id}:${v}`;
   let spine=cache?.get(key);
   if(!spine) {
@@ -62,7 +63,7 @@ export function evaluateSurface(s: FlowerSettings, a: Attachment, u: number, v: 
   const base = rose?mix(s.baseWidth,1,smooth((v-0.04)/0.24)):mix(Math.max(0.55,s.baseWidth),1,smooth(v/0.18));
   const tip = mix(1,s.tipWidth,smooth((v-0.75)/0.25));
   const width = s.width*a.width*a.scale*(rose?1.1:0.66);
-  const silhouette=rose?outline(s.petalProfile,v):Math.sin(v*Math.PI)**0.95*(1-0.45*smooth((v-0.68)/0.32));
+  const silhouette=rose?outline(s.petalProfile,v):Math.sin(v*Math.PI)**0.72*(1-0.19*smooth((v-0.78)/0.22));
   const halfWidth=width*0.5*silhouette*gathered*base*tip*ruffle(s.petalProfile,v,signed);
   const rollAngle=0.55+s.petalCup*2.3;
   const transverseRadius=halfWidth/Math.max(1,rollAngle*0.68);
@@ -72,7 +73,7 @@ export function evaluateSurface(s: FlowerSettings, a: Attachment, u: number, v: 
   const cup = rose?signed*signed*width*s.petalCup*0.42*smooth(v/0.22)*Math.sin(v*Math.PI)*mix(0.2,1,roseWrap)
     :(1-Math.cos(signed*rollAngle))*transverseRadius*smooth(v/0.18);
   const openRadius = Math.max(0.001,rose?mix(0.008+Math.sin(v*Math.PI)*0.15,a.radius+r*length,roseWrap):a.radius+r*length);
-  const maxAngle=Math.PI/Math.max(3,a.count)*1.12;
+  const maxAngle=Math.PI/Math.max(3,a.count)*(0.98-s.petalClearance);
   const wrap = rose ? Math.tanh(x/(openRadius*1.48))*1.48 : Math.tanh(x/(openRadius*maxAngle))*maxAngle;
   const wrapWeight = 1;
   let ox = mix(x,Math.sin(wrap)*openRadius,wrapWeight);
@@ -84,25 +85,21 @@ export function evaluateSurface(s: FlowerSettings, a: Attachment, u: number, v: 
   if(rose)oz+=smooth((v-0.78)/0.22)*a.t*a.t*0.07;
   oz += s.bloomDome*Math.sin(v*Math.PI)**s.bloomDomePower*(1-signed*signed);
   if(rose){
-    // Nested elongated cups grow from a common basal region. Horizontal and
-    // vertical growth use separate ratios; this is not a collision-free guarantee.
-    const shell=s.length*(0.035+0.95*Math.pow(a.t,1.45));
-    const verticalShell=s.length*(0.065+0.52*Math.pow(a.t,1.15));
-    const openness=smooth((a.t-0.2)/0.8);
-    const phi=v*(2.94-0.42*(1-openness)*signed*signed-1.4*openness);
-    const petalShoulder=Math.pow(Math.max(0,Math.sin(v*Math.PI)),0.28);
-    const spiral=signed*mix(1.75,1.05,openness)*mix(1,petalShoulder,openness)+v*0.38;
-    const lipAngle=clamp((v-0.75)/0.25)*1.6;
-    const lipOpening=smooth((a.t-0.55)/0.45);
-    const edgeVariation=0.009*Math.sin(u*Math.PI*5+a.id*1.7)*smooth((v-0.85)/0.15);
-    const radius=shell*Math.sin(phi)*(1+0.08*u)
-      +0.24*(1-Math.cos(lipAngle))*lipOpening+edgeVariation;
-    const weight=1;
-    ox=mix(ox,Math.sin(spiral)*radius,weight);
-    oz=mix(oz,Math.cos(spiral)*radius,weight);
-    oy=mix(oy,0.18+verticalShell*1.55*(1-Math.cos(phi))
-      +0.4*(1-a.t)*smooth(v/0.5)
-      +0.24*(Math.sin(lipAngle)-lipAngle)*lipOpening+edgeVariation,weight);
+    // Tight high center, a swelling bowl, then a rolled guard-petal lip.
+    const layer=a.t, guard=smooth((layer-0.38)/0.62);
+    const phase=a.id*7.43+s.variationSeed;
+    const along=v*(1-0.24*signed**4);
+    const spiral=signed*mix(1.89,0.99,layer)*smooth(v/0.43)+v*(0.63-0.34*layer);
+    const roll=smooth((along-0.73)/0.27);
+    const scallop=(0.014*Math.sin(signed*7+phase)+0.009*Math.cos(signed*13+phase))*v**4;
+    const barrel=(0.044+0.69*layer**1.17)*(Math.sin(along*1.96)**0.72);
+    const radius=s.length*(barrel*(1+0.085*signed)+guard*0.23*roll
+      +0.068*layer*Math.sin(Math.PI*v)+scallop*layer);
+    ox=Math.sin(spiral)*radius;
+    oz=Math.cos(spiral)*radius;
+    oy=a.height*(1-v)+s.length*((1.18-0.19*layer)*along
+      -0.10*guard*Math.sin(along*Math.PI*1.55)-0.22*guard*roll
+      +scallop+0.058*v*Math.sin(phase)+0.078*signed*guard*v*v);
     // Independent proportions pivot around this petal's attachment, never the
     // flower origin. Keep the narrow inner cups taller than their horizontal size.
     const reference=ROSE_REFERENCE;

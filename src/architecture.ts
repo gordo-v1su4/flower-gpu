@@ -1,7 +1,9 @@
 export type FlowerKind =
+  | "ray"
+  | "lotus"
+  | "poppy"
   | "dahlia"
   | "peony"
-  | "orchid"
   | "chrysanthemum"
   | "rosette"
   | "lily"
@@ -25,7 +27,18 @@ export type FlowerArchitecture = {
 const COMPOSITE_WEIGHTS = [0.55, 0.7, 0.85, 1, 1.12, 1.2, 1.28] as const;
 const DENSE_WEIGHTS = [0.45, 0.55, 0.65, 0.78, 0.9, 1, 1.1, 1.18, 1.25] as const;
 
+const ray: FlowerArchitecture = {
+  kind: "ray", rings: 1, weights: [1], rootInner: 0.09, rootOuter: 0.14, rootPower: 1,
+  radialSpread: 0.05, layerHeight: 0.03, ringGap: 0.012, angleOffset: 0, centerScale: 0,
+};
+
 const ARCHITECTURES: Record<string, FlowerArchitecture> = {
+  FieldPoppy: { ...ray, kind: "poppy", rings: 2, weights: [1, 1] },
+  OxeyeDaisy: { ...ray, rings: 2, weights: [1, 1] },
+  Sunflower: { ...ray, rings: 3, weights: [2, 3, 3] },
+  GardenCosmos: ray,
+  SacredLotus: { ...ray, kind: "lotus", rings: 3, weights: [1,1,1] },
+  PomponChrysanthemum: { ...ray, kind: "chrysanthemum", rings: 9, weights: DENSE_WEIGHTS },
   VelvetDahlia: {
     kind: "dahlia", rings: 7, weights: COMPOSITE_WEIGHTS,
     rootInner: 0.24, rootOuter: 1.38, rootPower: 0.82,
@@ -35,11 +48,6 @@ const ARCHITECTURES: Record<string, FlowerArchitecture> = {
     kind: "peony", rings: 4, weights: COMPOSITE_WEIGHTS,
     rootInner: 0.42, rootOuter: 0.92, rootPower: 0.7,
     radialSpread: 0.18, layerHeight: 0.68, ringGap: 0.014, angleOffset: 0.32, centerScale: 0.26,
-  },
-  WildOrchid: {
-    kind: "orchid", rings: 1, weights: [1],
-    rootInner: 0.02, rootOuter: 0.02, rootPower: 1,
-    radialSpread: 0, layerHeight: 0, ringGap: 0, angleOffset: 0, centerScale: 0,
   },
   GardenChrysanthemum: {
     kind: "chrysanthemum", rings: 9, weights: DENSE_WEIGHTS,

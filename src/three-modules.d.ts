@@ -44,6 +44,7 @@ declare module "three/webgpu" {
   }
 
   export class BufferGeometry {
+    morphTargetsRelative: boolean;
     morphAttributes: { position?: Float32BufferAttribute[]; normal?: Float32BufferAttribute[] };
     getAttribute(name: string): Float32BufferAttribute;
     setAttribute(name: string, attribute: Float32BufferAttribute | InterleavedBufferAttribute): this;
@@ -53,7 +54,7 @@ declare module "three/webgpu" {
   }
 
   export class CylinderGeometry extends BufferGeometry {
-    constructor(radiusTop: number, radiusBottom: number, height: number, radialSegments?: number);
+    constructor(radiusTop: number, radiusBottom: number, height: number, radialSegments?: number, heightSegments?: number);
   }
 
   export class SphereGeometry extends BufferGeometry {
@@ -84,6 +85,7 @@ declare module "three/webgpu" {
   }
 
   export class Float32BufferAttribute {
+    array: Float32Array;
     constructor(array: number[] | Float32Array, itemSize: number);
   }
   export class InstancedBufferAttribute extends Float32BufferAttribute {
@@ -137,6 +139,9 @@ declare module "three/webgpu" {
     sheen: number;
     metalness: number;
     positionNode: unknown;
+    transparent: boolean;
+    forceSinglePass: boolean;
+    opacityNode: unknown;
     normalNode: unknown;
     colorNode: unknown;
     emissiveNode: unknown;
@@ -172,6 +177,7 @@ declare module "three/webgpu" {
     receiveShadow: boolean;
     instanceMatrix: { needsUpdate: boolean; array: ArrayLike<number> };
     setMatrixAt(index: number, matrix: Matrix4): void;
+    setColorAt(index: number, color: Color): void;
     computeBoundingSphere(): void;
   }
 
@@ -191,6 +197,7 @@ declare module "three/webgpu" {
   }
 
   export class OrthographicCamera {
+    zoom: number;
     constructor(left: number, right: number, top: number, bottom: number, near: number, far: number);
     left: number;
     right: number;
@@ -210,7 +217,7 @@ declare module "three/webgpu" {
     constructor(color: number, intensity?: number);
     intensity: number;
     color: Color;
-    position: { set(x: number, y: number, z: number): void };
+    position: Vector3;
     castShadow: boolean;
     shadow: {
       mapSize: { set(width: number, height: number): void };
@@ -263,10 +270,13 @@ declare module "three/tsl" {
   export function float(value: number): Tsl;
   export const frontFacing: Tsl;
   export function vec3(...args: unknown[]): Tsl;
+  export function vec2(...args: unknown[]): Tsl;
   export function uv(): Tsl;
   export function varying(value: unknown): Tsl;
   export const positionGeometry: Tsl;
   export const positionLocal: Tsl;
+  export const cameraProjectionMatrix: Tsl;
+  export const modelViewMatrix: Tsl;
   export const normalLocal: Tsl;
   export const normalFlat: Tsl;
   export function attribute(name: string, type: string): Tsl;
@@ -311,12 +321,15 @@ declare module "three/addons/environments/RoomEnvironment.js" {
 
 declare module "three/addons/controls/OrbitControls.js" {
   export class OrbitControls {
+    enabled: boolean;
+    minZoom: number;
+    maxZoom: number;
     constructor(camera: unknown, element?: HTMLElement);
     enableDamping: boolean;
     dampingFactor: number;
     autoRotate: boolean;
     target: { set(x: number, y: number, z: number): void };
-    update(): void;
+    update(deltaTime?: number): void;
   }
 }
 declare module "three/addons/tsl/display/DepthOfFieldNode.js" {
@@ -334,6 +347,7 @@ declare module "three/tsl" {
 }
 declare module "three/webgpu" {
  export class DataTexture {
+  image: { data: Uint8Array };
   constructor(data:Uint8Array,width:number,height:number,format:number,type:number);
   magFilter:number;minFilter:number;generateMipmaps:boolean;needsUpdate:boolean;dispose():void;
  }

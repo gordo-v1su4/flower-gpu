@@ -9,9 +9,11 @@ import {
   Object3D,
   SphereGeometry,
 } from "three/webgpu";
-import { abs, float, mix, sin, smoothstep, uniform, uv } from "three/tsl";
+import { abs, float, mix, positionLocal, sin, smoothstep, uniform, uv, vec3 } from "three/tsl";
+import type { Wind } from "./wind";
 import { architectureFor } from "./architecture";
 import { createPassionAnatomy } from "./passionflower";
+import { createFlowerCenter } from "./flowerCenters";
 import { createPetalGeometry } from "./petalMesh";
 import type { FlowerSettings } from "./settings";
 
@@ -22,6 +24,7 @@ export type FlowerAnatomy = {
   rebuild: () => void;
   setBloom: (value: number) => void;
   setSway: (time: number, strength: number) => void;
+  setWind: (wind: Wind) => void;
   setWireframe: (enabled: boolean) => void;
 };
 
@@ -31,22 +34,22 @@ function solid(color: string, roughness = 0.65): MeshPhysicalNodeMaterial {
 
 function createPeonyStamens(): Group {
   const group = new Group();
-  const count = 48;
+  const count = 114;
   const filaments = new InstancedMesh(
     new CylinderGeometry(0.007, 0.009, 0.2, 6),
     solid("#e8b84c", 0.65),
     count,
   );
   const anthers = new InstancedMesh(
-    new SphereGeometry(0.03, 10, 7),
+    new SphereGeometry(0.021, 10, 7),
     solid("#d99625", 0.58),
     count,
   );
   const dummy = new Object3D();
   for (let index = 0; index < count; index += 1) {
     const angle = index * 2.399963229728653;
-    const radius = 0.035 + 0.22 * Math.sqrt((index + 0.5) / count);
-    const height = 0.16 + (1 - radius / 0.28) * 0.1 + Math.sin(index * 7.31) * 0.018;
+    const radius = 0.015 + 0.27 * Math.sqrt((index + 0.5) / count);
+    const height = 0.19 + (1 - radius / 0.3) * 0.12 + Math.sin(index * 7.31) * 0.034;
     dummy.position.set(Math.sin(angle) * radius, 0.16 + height * 0.5, Math.cos(angle) * radius);
     dummy.rotation.set(Math.cos(angle) * 0.13, angle, -Math.sin(angle) * 0.13);
     dummy.scale.set(1, height / 0.2, 1);
@@ -78,18 +81,12 @@ export function createAnatomy(settings: FlowerSettings): FlowerAnatomy {
   const centerMaterial = solid(settings.materialColorBottom, 0.78);
   const filamentMaterial = solid("#f3d9b0", 0.56);
   const antherMaterial = solid("#b86528", 0.7);
-  const lipBottom = uniform(new Color(settings.materialTipColor));
-  const lipTop = uniform(new Color(settings.materialColorTop));
-  const lipHighlight = uniform(new Color("#f2bd45"));
-  const lipMaterial = new MeshPhysicalNodeMaterial({ roughness: 0.58, side: DoubleSide });
-  const lipUv = uv();
-  const across = lipUv.x.sub(0.5);
-  const throat = float(1).sub(smoothstep(0.04, 0.24, abs(across)))
-    .mul(smoothstep(0.08, 0.34, lipUv.y))
-    .mul(float(1).sub(smoothstep(0.62, 0.92, lipUv.y)));
-  lipMaterial.colorNode = mix(mix(lipBottom, lipTop, lipUv.y.mul(0.38)), lipHighlight, throat.mul(0.9));
 
-  const stem = new Mesh(new CylinderGeometry(0.026, 0.042, 2.7, 12), stemMaterial);
+  const bendX = uniform(0), bendZ = uniform(0);
+  const stemHeight = positionLocal.y.div(2.7).add(0.5);
+  const stalk = solid("#274f3b", 0.82);
+  stalk.positionNode = positionLocal.add(vec3(bendX, 0, bendZ).mul(stemHeight.mul(stemHeight)));
+  const stem = new Mesh(new CylinderGeometry(0.026, 0.042, 2.7, 12, 24), stalk);
   stem.position.y = -1.35;
   group.add(stem);
 
@@ -131,6 +128,8 @@ export function createAnatomy(settings: FlowerSettings): FlowerAnatomy {
   center.scale.set(1, 0.46, 1);
   center.position.y = 0.075;
   head.add(center);
+  const flowerCenter = createFlowerCenter(settings.name);
+  if (flowerCenter) head.add(flowerCenter);
 
   const stamens = new Group();
   for (let index = 0; index < 6; index += 1) {
@@ -151,42 +150,17 @@ export function createAnatomy(settings: FlowerSettings): FlowerAnatomy {
   const passion = createPassionAnatomy();
   head.add(passion.group);
 
-  const column = new Mesh(new SphereGeometry(0.14, 24, 16), filamentMaterial);
-  column.scale.set(0.5, 0.8, 0.6);
-  column.position.set(0, 0.22, 0.36);
-  head.add(column);
-
-  let lipGeometry = createPetalGeometry({
-    ...settings,
-    petalProfile: "ruffled",
-    length: 0.48,
-    width: 0.62,
-    baseWidth: 0.18,
-    tipWidth: 0.96,
-    bloomRootRoundness: 0.72,
-    rootLength: 0.18,
-  });
-  const lip = new Mesh(lipGeometry, lipMaterial);
-  lip.position.set(0, 0.12, 0.34);
-  lip.rotation.set(0.2, 0, Math.PI);
-  lip.scale.setScalar(0.9);
-  head.add(lip);
-
   const update = (): void => {
     const architecture = architectureFor(settings.name);
-    calyx.visible = architecture.kind !== "rosette" && architecture.kind !== "orchid";
-    sepals.visible = architecture.kind !== "rosette" && architecture.kind !== "orchid";
+    calyx.visible = architecture.kind !== "rosette";
+    sepals.visible = architecture.kind !== "rosette";
     centerMaterial.color.set(settings.materialColorBottom);
-    lipBottom.value.set(settings.materialTipColor);
-    lipTop.value.set(settings.materialColorTop);
     center.visible = architecture.centerScale > 0 && architecture.kind !== "passion";
     center.position.y = 0.075;
     center.scale.set(architecture.centerScale, architecture.centerScale * 0.46, architecture.centerScale);
     stamens.visible = architecture.kind === "lily";
-    peonyStamens.visible = architecture.kind === "peony";
+    peonyStamens.visible = architecture.kind === "peony" || architecture.kind === "lotus";
     passion.group.visible = architecture.kind === "passion";
-    column.visible = architecture.kind === "orchid";
-    lip.visible = architecture.kind === "orchid";
     stem.visible = architecture.kind !== "rosette";
     leftLeaf.visible = architecture.kind !== "rosette";
     rightLeaf.visible = architecture.kind !== "rosette";
@@ -194,36 +168,34 @@ export function createAnatomy(settings: FlowerSettings): FlowerAnatomy {
 
   const rebuild = (): void => {
     const previousLeaf = leafGeometry;
-    const previousLip = lipGeometry;
     leafGeometry = createPetalGeometry(leafSettings);
-    lipGeometry = createPetalGeometry({
-      ...settings,
-      petalProfile: "ruffled",
-      length: 0.48,
-      width: 0.62,
-      baseWidth: 0.18,
-      tipWidth: 0.96,
-      bloomRootRoundness: 0.72,
-      rootLength: 0.18,
-    });
     leftLeaf.geometry = leafGeometry;
     rightLeaf.geometry = leafGeometry;
-    lip.geometry = lipGeometry;
     previousLeaf.dispose();
-    previousLip.dispose();
   };
 
   const setBloom = (value: number): void => {
     passion.setBloom(value);
     const open = Math.max(0, Math.min(1, value));
+    flowerCenter?.scale.setScalar(0.23 + 0.77 * open);
     stamens.scale.setScalar(0.15 + open * 0.85);
     peonyStamens.scale.setScalar(0.1 + open * 0.9);
-    column.scale.set(0.5 * (0.2 + open * 0.8), 0.8 * (0.2 + open * 0.8), 0.6 * (0.2 + open * 0.8));
-    lip.scale.setScalar(0.12 + open * 0.78);
-    lip.rotation.x = 0.2 - (1 - open) * 1.25;
   };
   const setSway = (time: number, strength: number): void => {
     passion.setSway(time, strength);
+  };
+  const setWind = ({ x, z, twist, flutter, time }: Wind): void => {
+    bendX.value = x;
+    bendZ.value = z;
+    head.position.set(x, 0, z);
+    head.rotation.set(z * 0.86, twist, -x * 0.86);
+    // Attach each leaf to the same quadratic used in the stem shader.
+    const lower = (1 - 1.45 / 2.7) ** 2, upper = (1 - 0.94 / 2.7) ** 2;
+    leftLeaf.position.set(-0.015 + x * lower, -1.45, z * lower);
+    rightLeaf.position.set(0.015 + x * upper, -0.94, 0.01 + z * upper);
+    leftLeaf.rotation.z = 1.06 - x * 0.36 + flutter * 0.09 * Math.sin(time * 4.7);
+    rightLeaf.rotation.z = -1.12 - x * 0.48 + flutter * 0.08 * Math.sin(time * 5.1 + 1);
+    setSway(time, flutter);
   };
   const setWireframe = (enabled: boolean): void => {
     group.traverse((object) => {
@@ -236,5 +208,5 @@ export function createAnatomy(settings: FlowerSettings): FlowerAnatomy {
   };
 
   update();
-  return { group, head, update, rebuild, setBloom, setSway, setWireframe };
+  return { group, head, update, rebuild, setBloom, setSway, setWind, setWireframe };
 }

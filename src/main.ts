@@ -18,7 +18,10 @@ import { createSpecimens } from "./specimens";
 import { createPanel } from "./gui";
 import { assignPreset, createSettings } from "./settings";
 import { PRESETS } from "./presets";
-import { createPhotography, photoSettings } from "./photography";
+import { lightingSettings } from "./lighting";
+import { interaction, trackPetalBrush } from "./petalBrush";
+import { createBloomPlayback } from "./playback";
+import { rimDirection, rimPower } from "./petalMaterial";
 
 const canvas = document.querySelector("#view");
 const status = document.querySelector("#status");
@@ -51,7 +54,13 @@ const camera = new PerspectiveCamera(42, window.innerWidth / window.innerHeight,
 camera.position.set(2.0, 3.0, 6.5);
 const ortho = new OrthographicCamera(-2, 2, 2, -2, 0.01, 50);
 const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true;
+const inspection = new OrbitControls(ortho, canvas);
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+inspection.enableDamping = !reducedMotion.matches;
+inspection.dampingFactor = 0.09;
+inspection.minZoom = 0.3;
+inspection.maxZoom = 5;
+controls.enableDamping = !reducedMotion.matches;
 controls.dampingFactor = 0.06;
 controls.target.set(0, -0.35, 0);
 controls.autoRotate = false;
@@ -62,32 +71,36 @@ function fitCamera(): void {
   camera.updateProjectionMatrix();
 }
 fitCamera();
-if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) settings.motionMode = "off";
+if (reducedMotion.matches) settings.motionMode = "off";
+interaction.enabled = !reducedMotion.matches;
+const updateBrush = trackPetalBrush(canvas);
 window.addEventListener("flower-reset-view", () => {
+  flowerGroup.rotation.y = 0;
   camera.position.set(2.0, 3.0, 6.5);
   controls.target.set(0, -0.35, 0);
-  studyView = "top";
+  snapFlowerView(defaultView());
 });
-window.addEventListener('flower-photograph',()=>{
-  settings.motionMode='off';
-  camera.position.set(2.5,3.6,6.6);
-  camera.fov=38;camera.updateProjectionMatrix();
-  controls.target.set(0,0.65,0);
-  studyView=null;
-});
+
 
 type StudyView = "front" | "left" | "right" | "top" | "threeQuarter" | "underneath";
 type StudyCommand = StudyView | "home";
 
-let studyView: StudyView | null = "top";
+function defaultView(): StudyView {
+  return "top";
+}
+let studyView: StudyView | null = defaultView();
 
 function fitOrtho(): void {
   const aspect = window.innerWidth / window.innerHeight;
-  const halfHeight = 2.15;
-  ortho.top = halfHeight;
-  ortho.bottom = -halfHeight;
-  ortho.left = -halfHeight * aspect;
-  ortho.right = halfHeight * aspect;
+  const panel = document.body.classList.contains("panel-hidden") || window.innerWidth <= 900 ? 0 : 330;
+  const available = (window.innerWidth - panel) / window.innerHeight;
+  const halfHeight = Math.max(2.32, 2.15 / available);
+  const offset = halfHeight * panel / window.innerHeight * (available > 1.1 ? 0.46 : 0.88);
+  const lift = halfHeight * (aspect < 1.2 ? 0.19 : 0.08);
+  ortho.top = halfHeight - lift;
+  ortho.bottom = -halfHeight - lift;
+  ortho.left = -halfHeight * aspect + offset;
+  ortho.right = halfHeight * aspect + offset;
   ortho.updateProjectionMatrix();
 }
 
@@ -126,11 +139,22 @@ function placeStudyView(view: StudyView): void {
       throw new Error(unreachable);
     }
   }
+  // Consume residual drag inertia before applying an exact inspection pose.
+  inspection.enableDamping = false;
+  inspection.update();
+  inspection.enableDamping = !reducedMotion.matches;
   ortho.position.set(x, y, z);
-  ortho.lookAt(0, focusY, 0);
+  ortho.zoom = 1;
+  ortho.updateProjectionMatrix();
+  inspection.target.set(0, focusY, 0);
+  inspection.update();
 }
 
 function snapFlowerView(view: StudyCommand): void {
+  controls.enabled = view === "home";
+  inspection.enabled = !controls.enabled;
+  flowerGroup.rotation.y = 0;
+  if (settings.motionMode === "off") flower.setSway(0, 0);
   if (view === "home") {
     studyView = null;
     return;
@@ -143,6 +167,7 @@ function snapFlowerView(view: StudyCommand): void {
     case "threeQuarter":
     case "underneath":
       studyView = view;
+      placeStudyView(view);
       return;
     default: {
       const unreachable: never = view;
@@ -183,31 +208,34 @@ warm.position.set(2, 3, -5);
 scene.add(warm);
 
 const panel = createPanel(settings, flower, setBackdrop, name=>{
+  const usingDefault = studyView === defaultView();
   specimens.select(name);
+  if (usingDefault) snapFlowerView(defaultView());
   try {sessionStorage.setItem('flora-specimen',name);} catch { /* Optional reload convenience. */ }
 });
-const photography = createPhotography(renderer,scene,camera);
+fitOrtho();
+window.addEventListener("flower-panel", fitOrtho);
+snapFlowerView(defaultView());
 
-let motionTime = 0;
+let windTime = 0, windAmount = 0;
 let last = performance.now();
-let previousMode: MotionMode = settings.motionMode;
+const advanceBloom = createBloomPlayback();
 
 function applyMotion(mode: MotionMode, dt: number): void {
-  if (mode === "bloom" && previousMode !== "bloom") {
-    motionTime = Math.PI - Math.asin(Math.max(-1, Math.min(1, settings.animation / 5 - 1)));
+  if (mode === "off") return;
+  windTime += dt * settings.windSpeed;
+  const target = settings.windStrength * (mode === "sway" ? 1 : 0.65);
+  windAmount += (target - windAmount) * (1 - Math.exp(-dt * 5));
+  if (mode === "rotate") flowerGroup.rotation.y += dt * 0.28;
+  if (mode === "bloom" && document.body.dataset.preparing === "false") {
+    const progress = advanceBloom(settings.animation, dt * settings.bloomSpeed);
+    if (progress !== settings.animation) {
+      settings.animation = progress;
+      flower.syncUniforms();
+      panel.updateProgress();
+    }
   }
-  previousMode = mode;
-  controls.autoRotate = mode === "rotate";
-  if (mode !== "off") motionTime += dt * (mode === "bloom" ? 0.55 : 1);
-  flowerGroup.rotation.y = mode === "sway" ? Math.sin(motionTime * 0.52) * 0.12 : 0;
-  flowerGroup.rotation.z = mode === "sway" ? Math.sin(motionTime * 0.7) * 0.022 : 0;
-  flower.setSway(motionTime, mode === "sway" ? 1 : mode === "bloom" ? 0.22 : 0);
-  if (mode === "bloom") {
-    const opened = Math.sin(motionTime) * 0.5 + 0.5;
-    settings.animation = opened * 10;
-    flower.syncUniforms();
-    panel.refresh();
-  }
+  flower.setSway(windTime, windAmount);
 }
 
 let presented = false;
@@ -226,42 +254,38 @@ function frame(now: number): void {
     const interval=now-last;
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
-    panel.tickPreset(now);
     applyMotion(settings.motionMode, dt);
-    controls.update();
-    if(photoSettings.enabled) {
-      const backlit=photoSettings.lighting==='Backlit',daylight=photoSettings.lighting==='Daylight';
-      ambient.intensity=(backlit?0.18:0.35)*photoSettings.fillStrength;
-      scene.environmentIntensity=(daylight?0.65:backlit?0.2:0.4)*photoSettings.environmentStrength;
-      key.intensity=(backlit?0.8:daylight?2.8:2.2)*photoSettings.keyStrength;
-      warm.intensity=(backlit?3.2:1.5)*photoSettings.rimStrength;
-      key.color.set(daylight?0xf1f6ff:0xfff5ec);
-      warm.color.set(daylight?0xe7efff:0xffe6ce);
-      const az=photoSettings.lightAngle*Math.PI/180,el=photoSettings.lightElevation*Math.PI/180;
-      key.position.set(Math.sin(az)*Math.cos(el)*6,Math.sin(el)*6,Math.cos(az)*Math.cos(el)*6);
-      warm.position.set(-Math.sin(az)*4,3,-Math.cos(az)*5);
+    if (studyView === null) controls.update(dt);
+    else inspection.update(dt);
+    updateBrush(dt);
+    renderer.toneMappingExposure=lightingSettings.exposure;
+    {
+      const backlit=lightingSettings.lighting==='Backlit',daylight=lightingSettings.lighting==='Daylight';
+      ambient.intensity=(backlit?0.12:daylight?0.52:0.32)*lightingSettings.fillStrength;
+      scene.environmentIntensity=(daylight?0.46:backlit?0.13:0.29)*lightingSettings.environmentStrength;
+      key.intensity=(backlit?0.54:daylight?3.1:1.94)*lightingSettings.keyStrength;
+      warm.intensity=(backlit?2.65:daylight?0.66:1.08)*lightingSettings.rimStrength;
+      key.color.set(daylight?0xe3efff:0xfff0dd);
+      warm.color.set(daylight?0xc6ddff:0xffdbaf);
+      const az=lightingSettings.lightAngle*Math.PI/180,el=lightingSettings.lightElevation*Math.PI/180;
+      const angle=az+(daylight?1.94:0);
+      key.position.set(Math.sin(angle)*Math.cos(el)*6,Math.sin(el)*6,Math.cos(angle)*Math.cos(el)*6);
+      warm.position.set(-Math.sin(angle)*4,-2,-Math.cos(angle)*5);
       if(backlit){
         const viewingCamera=studyView===null?camera:ortho;
         warm.position.set(-viewingCamera.position.x*0.8,0.65-(viewingCamera.position.y-0.65)*0.8,-viewingCamera.position.z*0.8);
       }
-    } else {
-      ambient.intensity=0.65;scene.environmentIntensity=0.5;
-      key.intensity=2.2;warm.intensity=1.5;
-      key.color.set(0xfff5ec);warm.color.set(0xffe6ce);
-      key.position.set(3,5,4);warm.position.set(2,3,-5);
+      rimDirection.value.copy(warm.position).normalize();
+      rimPower.value=warm.intensity;
     }
-    if (studyView === null) {
-      photography.render();
-    } else {
-      placeStudyView(studyView);
-      renderer.render(scene, ortho);
-    }
+    renderer.render(scene, studyView === null ? camera : ortho);
     frameSamples++; frameTotal+=interval; submitTotal+=performance.now()-submitStart;
     if(frameSamples===120) {
-      document.body.dataset.performance=JSON.stringify({frameMs:+(frameTotal/frameSamples).toFixed(2),submitMs:+(submitTotal/frameSamples).toFixed(2),dof:photoSettings.enabled&&photoSettings.depthOfField&&studyView===null});
+      document.body.dataset.performance=JSON.stringify({frameMs:+(frameTotal/frameSamples).toFixed(2),submitMs:+(submitTotal/frameSamples).toFixed(2)});
       frameSamples=0;frameTotal=0;submitTotal=0;
     }
-    if (!presented) {
+    if (document.body.dataset.preparing === "error") throw new Error("Flower geometry could not be prepared.");
+    if (!presented && document.body.dataset.preparing !== "true") {
       presented = true;
       document.body.classList.add("is-ready");
       if (loading) loading.hidden = true;

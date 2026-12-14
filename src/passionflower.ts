@@ -1,5 +1,4 @@
 import {
-  BoxGeometry,
   CatmullRomCurve3,
   CylinderGeometry,
   Euler,
@@ -115,7 +114,8 @@ export function createPassionAnatomy(): PassionAnatomy {
     const start = new Vector3(Math.sin(angle) * 0.07, 0.32, Math.cos(angle) * 0.07);
     const end = new Vector3(Math.sin(angle) * 0.34, 0.36, Math.cos(angle) * 0.34);
     center.add(linkedCylinder(start, end, 0.018, cream));
-    const anther = new Mesh(new BoxGeometry(0.16, 0.06, 0.075), pollen);
+    const anther = new Mesh(new SphereGeometry(0.042, 16, 10), pollen);
+    anther.scale.set(2.1, 0.75, 0.87);
     anther.position.copy(end);
     anther.rotation.y = angle;
     center.add(anther);

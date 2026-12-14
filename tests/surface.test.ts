@@ -68,6 +68,31 @@ for(const name of PRESETS.map(p=>p.name)) test(`${name}: deterministic surfaces 
     }
   }
 });
+for (const name of ["StargazerLily","PassionFlower","GardenCosmos"]) {
+  test(`${name}: blades stay clear of neighbors in their own layer through opening`,()=>{
+    const s=createSettings();
+    assignPreset(s,PRESETS.find(p=>p.name===name)!);
+    const roots=SURFACES[name]!.layout(s);
+    const cache=new Map<string,number[]>();
+    const layered=name!=="PassionFlower";
+    let smallestMargin=Infinity, projectedOverlap=false;
+    for (const a of roots) {
+      const slot=2*Math.PI*a.id/roots.length+(name==="GardenCosmos"?0.32:0);
+      for (let frame=0;frame<=20;frame++) for (let row=0;row<=30;row++) {
+        for (const u of [0,0.15,0.5,0.85,1]) {
+          const [x,,z]=evaluateSpecimenSurface(s,a,u,row/30,frame/20,cache);
+          const angle=Math.atan2(x,z)-slot;
+          const delta=Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)));
+          if (frame===20 && delta>Math.PI/roots.length) projectedOverlap=true;
+          smallestMargin=Math.min(smallestMargin,(layered?2:1)*Math.PI/roots.length-delta);
+        }
+      }
+    }
+    expect(smallestMargin).toBeGreaterThan(0);
+    expect(projectedOverlap).toBe(layered);
+  });
+}
+
 test('triangle narrow phase rejects points beyond the triangle and detects both sides',()=>{
   const a:[number,number,number]=[0,0,0],b:[number,number,number]=[1,0,0],c:[number,number,number]=[0,1,0];
   expect(triangleContact([0.2,0.2,0.004],a,b,c,0.01)?.[2]).toBeCloseTo(0.006);
@@ -92,12 +117,26 @@ test('every attachment socket sits inside the visible receptacle',()=>{
     const [x,y,z]=attachmentSocket(s,a);expect((x*x+z*z)/0.04+y*y/0.0049).toBeLessThan(1);
   }}
 });
-test('closed orchid tepals retain surface area rather than collapsing to curves',()=>{
-  const s=createSettings();assignPreset(s,PRESETS.find(p=>p.name==='WildOrchid')!);
-  const a=SURFACES.WildOrchid!.layout(s)[0]!;
-  const left=evaluateSpecimenSurface(s,a,0.1,0.5,0),right=evaluateSpecimenSurface(s,a,0.9,0.5,0);
-  expect(Math.hypot(...left.map((v,i)=>v-right[i]!))).toBeGreaterThan(0.1);
+test('the collection uses radial specimens and a shorter third whorl on the sunflower',()=>{
+  expect(PRESETS.some(s=>s.name==='WildOrchid')).toBe(false);
+  const s=createSettings();assignPreset(s,PRESETS.find(p=>p.name==='Sunflower')!);
+  const rows=SURFACES.Sunflower!.layout(s);
+  expect([0,1,2].map(r=>rows.filter(a=>a.ring===r).length)).toEqual([14,21,21]);
+  expect(Math.max(...rows.slice(0,14).map(a=>a.length))).toBeLessThan(Math.min(...rows.slice(14).map(a=>a.length)));
 });
+
+for(const name of ['GardenChrysanthemum','PomponChrysanthemum','VelvetDahlia','SunburstDahlia','CopperRose']) {
+  test(name+' closes around a round bud with a smaller nested core',()=>{
+    const s=createSettings();assignPreset(s,PRESETS.find(p=>p.name===name)!);
+    const rows=SURFACES[name]!.layout(s);
+    const core=rows[0]!,outer=rows.at(-1)!;
+    const [x,,z]=evaluateSpecimenSurface(s,outer,0.5,0.5,0);
+    const height=evaluateSpecimenSurface(s,outer,0.5,1,0)[1];
+    expect(height/(2*Math.hypot(x,z))).toBeCloseTo(1,1);
+    expect(evaluateSpecimenSurface(s,core,0.5,1,0)[1]).toBeLessThan(height*0.4);
+    expect(height*s.closedScale).toBeLessThan(s.length*0.55);
+  });
+}
 
 test('default dahlia layers remain staggered with organic angular variation',()=>{
   for(const name of ['VelvetDahlia','SunburstDahlia']) {
