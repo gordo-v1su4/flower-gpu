@@ -55,7 +55,6 @@ function kindFor(name: string): number {
     case "dahlia": return 0;
     case "peony": return 1;
     case "chrysanthemum": return 3;
-    case "rosette": return 4;
     case "lily": return 5;
     case "passion": return 6;
     case "rose": return 7;
@@ -70,7 +69,6 @@ function widthScaleFor(name: string): number {
     case "dahlia": return 0.7;
     case "peony": return 0.88;
     case "chrysanthemum": return 0.9;
-    case "rosette": return 0.92;
     case "rose": return 1.15;
     case "passion": return 1;
     default: return 1;

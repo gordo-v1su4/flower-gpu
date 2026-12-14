@@ -40,6 +40,41 @@ function florets(radius: number, count: number, sunflower: boolean) {
   return group;
 }
 
+function anemoneCenter() {
+  const center=new Group();
+  const core=new Mesh(new SphereGeometry(0.235,32,16),matte("#170f2c"));
+  core.scale.y=0.69;
+  core.position.y=0.192;
+  const filaments=new InstancedMesh(new CylinderGeometry(0.004,0.009,1,5),matte("#302044"),128);
+  const anthers=new InstancedMesh(new SphereGeometry(1,7,5),matte("#291644"),filaments.count);
+  const pollen=new InstancedMesh(new SphereGeometry(1,6,4),matte("#675282"),320);
+  const part=new Object3D();
+  for(let i=0;i<pollen.count;i++) {
+    const t=Math.sqrt((i+0.5)/pollen.count), angle=i*goldenAngle;
+    const x=Math.sin(angle),z=Math.cos(angle);
+    const h=0.16*Math.sqrt(1-t*t);
+    part.rotation.set(t*1.26,angle,0,"YXZ");
+    part.position.set(x*t*0.232,0.195+h,z*t*0.232);
+    part.scale.set(0.011,0.021+0.007*Math.sin(i*71),0.011);
+    part.updateMatrix();
+    pollen.setMatrixAt(i,part.matrix);
+    if(i>=filaments.count) continue;
+    const tilt=0.38+i*0.005, length=0.24+0.052*Math.sin(i*17.8);
+    const r=Math.sin(tilt)*length, y=Math.cos(tilt)*length;
+    part.rotation.set(tilt,angle,0,"YXZ");
+    part.position.set(x*(0.17+r/2),0.166+y/2,z*(0.17+r/2));
+    part.scale.set(1,length,1);
+    part.updateMatrix();
+    filaments.setMatrixAt(i,part.matrix);
+    part.position.set(x*(0.17+r),0.166+y,z*(0.17+r));
+    part.scale.set(0.014,0.032,0.019);
+    part.updateMatrix();
+    anthers.setMatrixAt(i,part.matrix);
+  }
+  center.add(core,pollen,filaments,anthers);
+  return center;
+}
+
 function poppyCenter() {
   const group = new Group();
   const capsule = new Mesh(new SphereGeometry(0.15, 32, 20), matte("#82944e"));
@@ -94,6 +129,7 @@ function lotusCenter() {
 
 export function createFlowerCenter(name: string) {
   switch (name) {
+    case "BlueAnemone": return anemoneCenter();
     case "FieldPoppy": return poppyCenter();
     case "SacredLotus": return lotusCenter();
     case "Sunflower": return florets(0.64, 1080, true);

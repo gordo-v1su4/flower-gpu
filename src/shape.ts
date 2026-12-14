@@ -43,6 +43,9 @@ export function shapeFor(name: string): ShapeSettings {
     case "ray":
       inner = [1.49, 1.53, 1.29, 1.52]; outer = [1.53, 1.62, 1.56, 1.95];
       if (name === "GardenCosmos") inner = outer = [1.36, 1.45, 1.02, 1.24];
+      if (name === "BlueAnemone") {
+        inner = [1.1, 0.87, 1.15, 1.76]; outer = [1.42, 1.29, 1.43, 1.96];
+      }
       heights = [0.05, 0.04, 0.03, 0.02]; span = 0.04; cup = 0.2; break;
     case "rose":
       inner = [0.8, 0.02, 0.05, 0.35]; outer = [1.15, 0.15, 0.6, 1.7];
@@ -56,9 +59,6 @@ export function shapeFor(name: string): ShapeSettings {
     case "peony":
       inner = [0.45, 0.7, -0.3, -1.2]; outer = [1.5, 1.5, 0.15, -0.55];
       heights = [0.78, 0.6, 0.22, 0.02]; span = 0.25; cup = 0.6; break;
-    case "rosette":
-      inner = [0.55, 0.7, 1, 0.95]; outer = [1.15, 1.4, 1.65, 1.5];
-      heights = [0.3, 0.24, 0.12, 0.03]; span = 0.18; cup = 0.25; break;
     case "lily":
       inner = [0.85, 1.06, 1.57, 2.73]; outer = [1, 1.28, 1.95, 2.98];
       heights = [0.015, 0.015, 0.015, 0.015]; span = 0.01; cup = 0.22; break;

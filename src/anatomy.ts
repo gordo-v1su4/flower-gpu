@@ -152,8 +152,6 @@ export function createAnatomy(settings: FlowerSettings): FlowerAnatomy {
 
   const update = (): void => {
     const architecture = architectureFor(settings.name);
-    calyx.visible = architecture.kind !== "rosette";
-    sepals.visible = architecture.kind !== "rosette";
     centerMaterial.color.set(settings.materialColorBottom);
     center.visible = architecture.centerScale > 0 && architecture.kind !== "passion";
     center.position.y = 0.075;
@@ -161,9 +159,6 @@ export function createAnatomy(settings: FlowerSettings): FlowerAnatomy {
     stamens.visible = architecture.kind === "lily";
     peonyStamens.visible = architecture.kind === "peony" || architecture.kind === "lotus";
     passion.group.visible = architecture.kind === "passion";
-    stem.visible = architecture.kind !== "rosette";
-    leftLeaf.visible = architecture.kind !== "rosette";
-    rightLeaf.visible = architecture.kind !== "rosette";
   };
 
   const rebuild = (): void => {

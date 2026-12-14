@@ -31,7 +31,7 @@ export function writeInstances(mesh: InstancedMesh, settings: FlowerSettings): n
 
     for (let local = 0; local < ringCount; local += 1) {
       const globalT = count <= 1 ? 1 : index / (count - 1);
-      const radialT = architecture.kind === "rose" || architecture.kind === "rosette" ? globalT : ringT;
+      const radialT = architecture.kind === "rose" ? globalT : ringT;
       const ringRadius = settings.phyllotaxisStartRadius
         + settings.radialSpan * Math.pow(radialT, settings.phyllotaxisExponent * 2)
         + ring * settings.phyllotaxisSpacing * 0.1;
@@ -43,7 +43,7 @@ export function writeInstances(mesh: InstancedMesh, settings: FlowerSettings): n
 
       if (architecture.kind === "lily") {
         angle = architecture.angleOffset + index * Math.PI / 3;
-      } else if (architecture.kind === "rose" || architecture.kind === "rosette") {
+      } else if (architecture.kind === "rose") {
         angle = architecture.angleOffset + index * settings.phyllotaxisAngle * Math.PI / 180;
         angle += (hash(index, 2) * 2 - 1) * settings.angularJitter;
       }
@@ -71,9 +71,6 @@ export function writeInstances(mesh: InstancedMesh, settings: FlowerSettings): n
       if (architecture.kind === "rose") {
         yaw = angle + 0.25 - globalT * 0.15;
         roll *= 0.35;
-      } else if (architecture.kind === "rosette") {
-        yaw = angle + 0.2;
-        roll *= 0.3;
       }
 
       const scaleT = Math.pow(radialT, settings.indexScalePower);

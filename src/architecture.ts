@@ -5,7 +5,6 @@ export type FlowerKind =
   | "dahlia"
   | "peony"
   | "chrysanthemum"
-  | "rosette"
   | "lily"
   | "passion"
   | "rose";
@@ -59,11 +58,7 @@ const ARCHITECTURES: Record<string, FlowerArchitecture> = {
     rootInner: 0.22, rootOuter: 1, rootPower: 0.82,
     radialSpread: 0.16, layerHeight: 0.82, ringGap: 0.016, angleOffset: 0.2, centerScale: 0.4,
   },
-  StoneRosette: {
-    kind: "rosette", rings: 5, weights: [0.55, 0.72, 0.9, 1.08, 1.2],
-    rootInner: 0.06, rootOuter: 0.92, rootPower: 0.7,
-    radialSpread: 0.12, layerHeight: 0.36, ringGap: 0.022, angleOffset: 0.15, centerScale: 0,
-  },
+  BlueAnemone: { ...ray, rings: 2, weights: [1,1] },
   StargazerLily: {
     kind: "lily", rings: 1, weights: [1],
     rootInner: 1.08, rootOuter: 1.22, rootPower: 1,

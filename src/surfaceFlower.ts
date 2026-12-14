@@ -86,7 +86,7 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
   return {mesh,syncUniforms,updateInstances:syncUniforms,rebuildPetal:syncUniforms,
     updateMaterial:()=>{appearance.update();anatomy.update();},
     setSway(time,strength) {
-      const stiffness = settings.name === 'StoneRosette' ? 0.06 : settings.name === 'Sunflower' ? 0.68 : 1;
+      const stiffness = settings.name === 'Sunflower' ? 0.68 : 1;
       const wind = sampleWind(time, strength * stiffness, settings.windDirection, settings.windGusts);
       anatomy.setWind(wind);
       appearance.setWind(wind, bloomState(settings.animation / 10).open);

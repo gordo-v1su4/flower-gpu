@@ -27,7 +27,7 @@ const DESCRIPTIONS: Record<string, string> = {
   PomponChrysanthemum: "Hundreds of tiny fluted petals spiral over a rounded peach and cream dome.",
   SacredLotus: "Three staggered rings of pink-tipped petals rise around a golden seed head.",
   SunburstDahlia: "Long golden petals roll into narrow quills that curve away from the center.",
-  StoneRosette: "Waxy spoon-shaped leaves spiral into a compact botanical rosette.",
+  BlueAnemone: "Two tiers of blue-violet petals surround an ivory halo and a deep indigo center.",
   StargazerLily: "Six speckled, recurved tepals frame a crown of pollen-rich stamens.",
   PassionFlower: "Lavender-white petals frame a blue-purple corona and raised central crown.",
   CopperRose: "Copper-toned petals wrap a raised heart in an elegant spiral whorl.",
@@ -89,6 +89,7 @@ export function createPanel(
       updateForm();
       updateInterface();
     }
+    if (key === "materialColorTop" || key === "materialTipColor" || key === "materialColorBottom") paintAccent();
     if (key) writeUniform(key);
     switch (kind) {
       case "mesh":
@@ -114,6 +115,7 @@ export function createPanel(
   };
 
   const refresh = (): void => {
+    paintAccent();
     updateForm();
     for (const controller of controllers) controller.updateDisplay();
     for (const editor of curveEditors) editor.refresh();
@@ -127,7 +129,6 @@ export function createPanel(
     selection.preset = name;
     refresh();
     markChoices();
-    paintAccent();
     document.body.dataset.transitioning = "false";
   };
 
@@ -137,17 +138,19 @@ export function createPanel(
     updateInterface();
   };
 
-  let accentRoot: HTMLElement | null = null;
   const paintAccent = (): void => {
-    accentRoot?.style.setProperty("--accent", settings.materialColorTop);
-    accentRoot?.style.setProperty("--accent-deep", settings.materialColorBottom);
-    document.documentElement.style.setProperty("--accent", `color-mix(in srgb, ${settings.materialColorTop} 72%, white)`);
-    document.documentElement.style.setProperty("--accent-deep", settings.materialColorBottom);
+    // The stripe and rim carry the strongest pigment on pale flowers.
+    const topWeight = settings.name==="StargazerLily" ? 28 : settings.name==="SacredLotus" ? 40 : 83;
+    const petal = `color-mix(in srgb, ${settings.materialColorTop} ${topWeight}%, ${settings.materialTipColor})`;
+    const root = document.documentElement.style;
+    root.setProperty("--accent", `color-mix(in srgb, ${petal} ${backdrop==="gray" ? 48 : 65}%, white)`);
+    root.setProperty("--accent-deep", settings.materialColorBottom);
   };
 
   const chooseBackdrop = (tone: BackdropName): void => {
     backdrop = tone;
     setBackdrop(tone);
+    paintAccent();
     markChoices();
   };
 
@@ -232,13 +235,14 @@ export function createPanel(
   const gui = new GUI({ title: "Botanical studio" });
   gui.domElement.id = "studio-panel";
   gui.domElement.querySelector(":scope > .lil-title")?.remove();
-  accentRoot = gui.domElement;
   controllers.push(gui.add(settings, "materialStyle", ["Botanical", "Veined", "Smooth"])
     .name("Petal finish").onChange(() => flower.updateMaterial()));
   gui.add(lightingSettings, "lighting", ["Soft studio", "Backlit", "Daylight"]).name("Light setup");
   number(gui, "materialTransmission", 0, 1, 0.01, "Translucency", "material");
   const wind = gui.addFolder("Wind");
-  wind.add(interaction, "enabled").name("Mouse flutter");
+  wind.add(interaction, "enabled").name("Mouse brush");
+  wind.add(interaction, "strength", 0, 1.5, 0.01).name("Brush strength");
+  wind.add(interaction, "response", 45, 220, 5).name("Response (ms)");
   number(wind, "windStrength", 0, 1.5, 0.01, "Strength", "uniform");
   number(wind, "windDirection", 0, 360, 1, "Direction (°)", "uniform");
   number(wind, "windFlutter", 0, 2, 0.01, "Petal flutter", "uniform");

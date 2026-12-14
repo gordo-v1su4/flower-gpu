@@ -24,8 +24,8 @@ A WebGPU-capable browser is recommended. `document.body.dataset.backend` reports
 - **Botanical studio** toggles all controls. **Flower form** offers Natural, Airy and Full proportions. Manual changes to length, width or petal count show Custom. The lily has six tepals and the passionflower has ten. These counts stay fixed across forms.
 - The default inspection view is **Top**. Drag to orbit or scroll to zoom. **Stage → Inspection views** provides Front, Side, Top, Below, Three quarter and Free orbit without interrupting playback.
 - **Growth** provides Closed Bud, Half Bloom, Full Bloom and continuous Progress. The bud expands and unfolds together. Closed Size defaults to 59% of the head scale and 46% for the poppy. Most species also fold into rounded shells around a smaller core.
-- **Wind** bends the stem, moves the attached leaves and head, and ripples the petal tips. Strength, speed, direction and gusts control the whole plant. Petal flutter and Frequency (Hz) control the individual petals. Adjusting a wind slider while paused starts Wind. A lighter breeze accompanies Bloom and Orbit.
-- **Mouse flutter** bends nearby petals during hover and drag, even with playback paused. The response decays when the pointer stops. Reduced motion starts with mouse flutter disabled.
+- **Wind** bends the stem, moves the attached leaves and head, and ripples the petal tips. Strength defaults to 0.4 and Petal flutter to 0.75. The outer petals have the most freedom to move. Adjusting a wind slider while paused starts Wind.
+- **Mouse brush** bends petals along a swipe or orbit drag. **Brush strength** changes the displacement and **Response (ms)** changes how quickly the petals follow and settle. The brush works while playback is paused. Reduced motion starts with the brush disabled.
 - **Bloom** cycles between bud and flower with a longer pause at full bloom. **Growth → Bloom speed** changes the playback rate. **Orbit** turns the flower in the current view. Space pauses and resumes playback. Reduced motion starts paused.
 - **Light setup** switches between Soft studio, Backlit and Daylight in every view. Backlit follows the camera. **Stage → Lighting** adjusts exposure, key, back, fill, environment, angle and height.
 - **Petal finish** switches between Botanical, Veined and Smooth. **Translucency** controls backlighting and partial transparency, with greater opacity along veins and at the base. **Material → Surface** adjusts texture detail, vein contrast, roughness and specular highlights. Procedurally generated maps combine branching veins, fine fibers, pigment variation and surface relief. The lily has a separate freckle mask.
@@ -42,10 +42,10 @@ A WebGPU-capable browser is recommended. `document.body.dataset.backend` reports
 | Chrysanthemum | 144 narrow curved petals with length/width variation |
 | Stargazer Lily | Two layers of three recurved tepals around raised stamens |
 | Passion Flower | Petals, corona filaments, and retracting central anatomy |
-| Stone Rosette | 24 thicker green leaves with a raised layered profile |
+| Blue Anemone | Two staggered whorls of six blue-violet petals around a pale halo and indigo stamens |
 | Field Poppy | Four rippled petals in opposing pairs around dark stamens and a ribbed capsule |
 | Oxeye Daisy | 26 ivory rays around a domed disk of golden florets |
-| Sunflower | 14 shorter rays inside two rings of 21 broad golden rays and 1,080 disk florets |
+| Sunflower | 14 small cupped buds inside two rings of 21 broad golden rays and 1,080 disk florets |
 | Garden Cosmos | Eight pleated pink petals in alternating layers with notched rims and a small yellow disk |
 | Pompon Mum | 288 individually curled florets forming a peach and cream dome |
 | Sacred Lotus | Three staggered rings of pink-edged petals, a tapered seed head and golden stamens |
@@ -58,7 +58,7 @@ A WebGPU-capable browser is recommended. `document.body.dataset.backend` reports
 - `src/contacts.ts`: sampled surface contact checks and bounded relaxation.
 - `src/surfaceFlower.ts`, `src/anatomy.ts`, `src/passionflower.ts`: rendering ownership and supporting anatomy.
 - `src/petalMaterial.ts`, `src/surfaceTextures.ts`: locally generated pigment, vein, normal, and roughness detail.
-- `src/wind.ts`, `src/playback.ts` and `src/flowerCenters.ts` handle directional gusts, bloom timing and instanced flower centers.
+- `src/wind.ts`, `src/playback.ts` and `src/flowerCenters.ts` handle directional gusts, bloom timing and instanced flower centers. `src/brushField.ts` integrates local motion on a small grid of damped springs.
 - `src/lighting.ts`, `src/main.ts` manage lighting and inspection cameras. `src/petalBrush.ts` tracks the pointer in screen coordinates.
 - `src/gui.ts`, `src/presets.ts`: studio controls and specimen defaults.
 

@@ -1,6 +1,6 @@
 import { Color, DoubleSide, MeshSSSNodeMaterial, Vector3 } from "three/webgpu";
 import { abs, attribute, cameraProjectionMatrix, clamp, dot, float, mix, modelViewMatrix, normalMap, normalWorld, positionLocal, pow, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
-import { aspect, brush, wake } from "./petalBrush";
+import { brushMap, brushStrength } from "./petalBrush";
 import type { Wind } from "./wind";
 import { hasPetalSectors } from "./speciesSurfaces";
 import type { FlowerSettings } from "./settings";
@@ -42,6 +42,10 @@ export function createSurfaceMaterial(s: FlowerSettings) {
     const spots=map.a.mul(0.97);
     color=mix(color,uniform(new Color(s.materialVeinColor)).mul(0.24),spots.mul(markings));
   }
+  if (s.name==='BlueAnemone') {
+    const halo=smoothstep(0.21,0.43,length.add(map.g.mul(0.047)).add(tone.mul(0.24)));
+    color=mix(bottom,mix(top,tip,smoothstep(0.65,1,length).mul(0.66)),halo);
+  }
   if (s.name==='PassionFlower') {
     const rib=float(1).sub(smoothstep(0,0.32,abs(across).add(tone.mul(0.15))));
     const flush=map.g.mul(0.54).add(rib.mul(0.42)).mul(markings);
@@ -66,26 +70,28 @@ export function createSurfaceMaterial(s: FlowerSettings) {
   const wave=time.sub(travel.mul(2.5)).sub(along.mul(1.7)).add(seed.mul(2.9));
   const twist=sin(wave.mul(1.47).add(id.mul(71))).mul(across);
   const flutter=sin(wave).add(twist.mul(0.53));
-  const flex=along.mul(along).mul(mix(0.58,1,attribute("radialT","float")));
+  // Use physical radius instead of instance order so the entire heart
+  // stays still even for a single ring of long, broad petals.
+  const outer=smoothstep(0.26,1.27,positionLocal.xz.length());
+  const flex=along.mul(along).mul(outer);
   // PositionLocal is the open rest pose on WebGPU. Bring the brush target
   // towards the receptacle as the head closes, including in perspective.
   const target=mix(vec3(0,along.mul(0.9),0),positionLocal,openness);
   const projected=cameraProjectionMatrix.mul(modelViewMatrix.mul(vec4(target,1)));
-  const offset=projected.xy.div(projected.w).mul(vec2(aspect,1)).sub(brush.xy);
-  const segment=clamp(dot(offset,wake.xy).negate().div(dot(wake.xy,wake.xy).add(0.00001)),0,1);
-  const distance=offset.add(wake.xy.mul(segment)).length();
-  const pulse=sin(wake.z.add(seed.mul(2.4)).sub(distance.mul(8)).add(across.mul(0.9)));
-  const touch=float(1).sub(smoothstep(0.03,0.41,distance)).mul(brush.z).mul(openness);
+  const screen=projected.xy.div(projected.w).mul(0.5).add(0.5);
+  const push=texture(brushMap,screen).level(0).rg.mul(255).sub(128).div(127);
+  // Project the pointer vector onto each local axis so gestures follow
+  // the hand after orbit, including side and underneath inspection.
+  const direction=vec3(dot(modelViewMatrix.element(0).xy,push),
+    dot(modelViewMatrix.element(1).xy,push),dot(modelViewMatrix.element(2).xy,push));
   const slotted=hasPetalSectors(s.name);
-  const layered = s.name==="StargazerLily" || s.name==="GardenCosmos";
-  const edgeFlex = layered ? smoothstep(0.22,0.89,along).mul(0.86).add(0.14) : float(1);
-  const lift=flutter.mul(breeze).add(pulse.mul(touch).mul(slotted?0.13:0.2)).mul(flex).mul(edgeFlex);
+  const bend=direction.mul(flex).mul(openness).mul(brushStrength).mul(slotted?0.14:0.22);
+  const lift=flutter.mul(breeze).mul(flex);
   const radial=clamp(lift.mul(0.49),-0.135,0.135);
   const drift=flex.mul(breeze).mul(sin(wave.add(0.84))).mul(slotted?0:0.44);
-  const sweep=slotted?float(0):touch.mul(flex).mul(pulse).mul(0.075);
-  material.positionNode=positionLocal.add(vec3(
-    positionLocal.x.mul(radial).add(dx.mul(drift)).add(positionLocal.z.mul(sweep)),lift,
-    positionLocal.z.mul(radial).add(dz.mul(drift)).sub(positionLocal.x.mul(sweep))));
+  material.positionNode=positionLocal.add(bend).add(vec3(
+    positionLocal.x.mul(radial).add(dx.mul(drift)),lift,
+    positionLocal.z.mul(radial).add(dz.mul(drift))));
   material.colorNode=pigment;
   // Thin tissue passes more diffuse backlight than the rib and basal folds.
   // Use the actual light direction and power in every camera.
@@ -97,15 +103,16 @@ export function createSurfaceMaterial(s: FlowerSettings) {
   material.transparent=true;
   material.forceSinglePass=true;
   material.opacityNode=float(1).sub(transmission.mul(transmission).mul(thin).mul(0.53));
-  const glow=transmission.mul(rimPower).mul(thin).mul(back.mul(0.82).add(0.14));
+  const glow=transmission.mul(rimPower).mul(thin).mul(thin)
+    .mul(back.mul(back).mul(0.74).add(0.08)).mul(edge.mul(0.22).add(1));
   material.emissiveNode=pigment.mul(glow).mul(vec3(0.86,0.66,0.51));
   material.roughnessNode=clamp(roughness.add(map.b.sub(0.5).mul(detail).mul(0.38)),0.08,1);
   material.specularIntensityNode=specular;
   material.normalNode=normalMap(texture(maps.normal,coords),vec2(detail.mul(1.38)));
   // Most petal translucency is diffuse back-scattering. Keep refractive
   // transmission small so overlapping petals do not read as colored glass.
-  material.transmissionNode=transmission.mul(s.name==='StoneRosette'?0.07:0.025);
-  material.thicknessNode=float(s.name==='StoneRosette'?0.22:0.045).mul(veins.add(1).sub(edge.mul(0.38)));
+  material.transmissionNode=transmission.mul(0.025);
+  material.thicknessNode=float(0.045).mul(veins.add(1).sub(edge.mul(0.38)));
   material.thicknessColorNode=pigment;
   material.thicknessDistortionNode=float(0.3);
   material.thicknessAmbientNode=transmission.mul(0.015);

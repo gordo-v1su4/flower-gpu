@@ -6,10 +6,10 @@
   --surface: rgba(17, 22, 19, 0.88);
   --accent: #d98ba1;
   --accent-deep: #3a101b;
-  --ui-pink: #d98ba1;
-  --ui-pink-bright: #ff8fbd;
-  --ui-pink-hot: #ff4f9a;
-  --ui-pink-dark: #381b2a;
+  --ui-label: color-mix(in srgb, var(--accent) 80%, white);
+  --ui-bright: var(--accent);
+  --ui-hot: color-mix(in srgb, var(--accent) 77%, var(--accent-deep));
+  --ui-dark: color-mix(in srgb, var(--accent) 18%, #151319);
   font-family: "Aptos", "Segoe UI", sans-serif;
   font-synthesis: none;
 }
@@ -132,6 +132,12 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 .interface { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
 .flower-caption { position: absolute; left: 36px; bottom: 98px; max-width: 365px; }
+.flower-caption, .transport, .footnote {
+  --ink: var(--accent);
+  --muted: var(--accent);
+  --line: color-mix(in srgb, var(--accent) 24%, transparent);
+  text-shadow: 0 1px 5px rgb(0 0 0 / 70%);
+}
 .collection-label {
   display: flex;
   align-items: center;
@@ -155,7 +161,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 #flower-description { margin: 16px 0 18px; max-width: 340px; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .render-detail { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--ink); font-size: 9px; letter-spacing: 0.13em; }
-.render-detail > span:first-child { width: 5px; height: 5px; border-radius: 50%; background: #7ea889; box-shadow: 0 0 10px rgba(126, 168, 137, 0.5); }
+.render-detail > span:first-child { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
 .render-detail b { color: var(--muted); font-weight: 400; }
 #petal-count { color: var(--accent); }
 
@@ -191,8 +197,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--muted);
-  transition: color 160ms ease-out, background 160ms ease-out;
+  color: var(--accent);
+  transition: background 160ms ease-out;
 }
 .icon-button:hover, .motion-controls button:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
 .motion-controls button { gap: 7px; padding: 0 12px; font-size: 11px; }
@@ -239,7 +245,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   top: 8%;
   left: 50%;
   transform: translateX(-50%);
-  color: var(--ink);
+  color: var(--accent);
   font-size: 12px;
   padding: 6px 10px;
   border-radius: 5px;
@@ -269,14 +275,14 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .lil-gui {
   --width: 310px;
   --background-color: rgba(17, 22, 19, 0.96);
-  --text-color: var(--ui-pink);
+  --text-color: var(--ui-label);
   --title-background-color: rgba(24, 31, 27, 0.98);
-  --title-text-color: var(--ui-pink);
+  --title-text-color: var(--ui-label);
   --widget-color: #252d28;
   --hover-color: #354039;
   --focus-color: #46534a;
-  --number-color: var(--ui-pink-bright);
-  --string-color: var(--ui-pink-bright);
+  --number-color: var(--ui-bright);
+  --string-color: var(--ui-bright);
   --font-family: "Aptos", "Segoe UI", sans-serif;
   --widget-border-radius: 4px;
   --folder-indent: 8px;
@@ -294,31 +300,31 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   backdrop-filter: blur(18px);
 }
 .panel-hidden .lil-gui { display: none; }
-.curve-editor { padding: 14px 10px; border-bottom: 1px solid #343333; color: var(--ui-pink); }
+.curve-editor { padding: 14px 10px; border-bottom: 1px solid #343333; color: var(--ui-label); }
 .curve-editor label { display: block; margin-bottom: 9px; font-size: 12px; }
 .curve-editor select { width: 100%; padding: 5px; margin-bottom: 8px; border: 1px solid #494047; }
 .curve-editor svg { display: block; width: 100%; height: auto; fill: none; stroke: none; }
 .curve-editor .curve-grid { stroke: #343c36; stroke-width: 1; }
 .curve-editor .curve-handles { stroke: #7f606c; stroke-dasharray: 3 4; stroke-width: 1; }
-.curve-editor .curve-line { stroke: var(--ui-pink-bright); stroke-width: 2; }
-.curve-editor circle { fill: #20171c; stroke: var(--ui-pink-bright); stroke-width: 2; cursor: ns-resize; touch-action: none; }
-.curve-editor circle:focus { fill: var(--ui-pink-hot); outline: none; stroke: #fff; }
+.curve-editor .curve-line { stroke: var(--ui-bright); stroke-width: 2; }
+.curve-editor circle { fill: #20171c; stroke: var(--ui-bright); stroke-width: 2; cursor: ns-resize; touch-action: none; }
+.curve-editor circle:focus { fill: var(--ui-hot); outline: none; stroke: #fff; }
 .curve-editor text { fill: #b7b5ae; font: 9px "Segoe UI", sans-serif; }
 .curve-editor p { font-size: 10px; line-height: 1.5; color: #acb4aa; margin: 8px 0; }
-.curve-editor button { padding: 6px 8px; width: 100%; color: var(--ui-pink); background: #29232a; border: 1px solid #494047; cursor: pointer; }
+.curve-editor button { padding: 6px 8px; width: 100%; color: var(--ui-label); background: #29232a; border: 1px solid #494047; cursor: pointer; }
 .lil-gui .lil-children { max-height: calc(100vh - 130px); overflow-y: auto; }
 .lil-gui .lil-title { letter-spacing: 0.06em; text-transform: uppercase; font-size: 9px; }
 .lil-gui.root > .lil-title, .lil-gui.lil-root > .lil-title { text-transform: none; letter-spacing: 0.08em; font-size: 12px; }
-.lil-gui input, .lil-gui select, .lil-gui option { color-scheme: dark; background: #252d28; color: var(--ui-pink-bright); }
+.lil-gui input, .lil-gui select, .lil-gui option { color-scheme: dark; background: #252d28; color: var(--ui-bright); }
 .lil-gui .lil-controller.preset-choice button, .lil-gui .lil-controller.stage-choice button {
   min-height: 30px;
   background: transparent;
-  color: var(--ui-pink);
+  color: var(--ui-label);
   text-align: left;
   padding-left: 10px;
   box-shadow: none;
 }
-.lil-gui .lil-controller.preset-choice button:hover, .lil-gui .lil-controller.stage-choice button:hover { background: #30252b; }
+.lil-gui .lil-controller.preset-choice button:hover, .lil-gui .lil-controller.stage-choice button:hover { background: var(--ui-dark); }
 .lil-gui .specimen-list:not(.lil-closed) > .lil-children {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
@@ -328,8 +334,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   background-image: radial-gradient(circle at 6px center, var(--petal) 3px, transparent 3.5px);
 }
 .lil-gui .lil-controller.preset-choice.is-current button, .lil-gui .lil-controller.stage-choice.is-current button {
-  background: #38252e;
-  color: var(--ui-pink-bright);
+  background: var(--ui-dark);
+  color: var(--ui-bright);
   box-shadow: none;
 }
 .lil-gui .lil-controller.preset-choice button::before,
@@ -353,10 +359,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   border: 0;
   border-radius: 0;
   box-sizing: border-box;
-  background: linear-gradient(90deg, var(--ui-pink-dark) 0%, var(--ui-pink-hot) 100%);
+  background: linear-gradient(90deg, var(--ui-dark) 0%, var(--ui-hot) 100%);
   box-shadow: none;
 }
-.lil-gui .lil-controller.lil-number.range-out .lil-fill { background: linear-gradient(90deg, var(--ui-pink-dark) 0%, var(--ui-pink-hot) 100%); }
+.lil-gui .lil-controller.lil-number.range-out .lil-fill { background: linear-gradient(90deg, var(--ui-dark) 0%, var(--ui-hot) 100%); }
 
 @media (max-width: 900px) {
   .flower-caption { left: 24px; bottom: 126px; max-width: 310px; }

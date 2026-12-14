@@ -68,7 +68,6 @@ export function createSurfaceTextures(name: string) {
   let seed = 413;
   for (const c of name) seed = Math.imul(seed,31)+c.charCodeAt(0);
   const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
-  const succulent = name === "StoneRosette";
   const veins = veinField(random, ["OxeyeDaisy","Sunflower","GardenChrysanthemum"].includes(name));
   const spots = name === "StargazerLily" ? freckles(random) : undefined;
   const clouds = noiseField(15, 11, random), fibres = noiseField(185, 14, random), cells = noiseField(260, 148, random);
@@ -81,10 +80,10 @@ export function createSurfaceTextures(name: string) {
     const v = y/size, u = x/size*2-1;
     const mottle = clouds(x,y)*0.84 + islands(x,y)*0.49, grain = cells(x,y) + (random()-0.5)*0.48;
     const fibre = fibres(Math.min(size-1, Math.max(0, x + mottle * 7 + u * (1-v)*22)),y);
-    const vein = veins[i]! * (succulent ? 0.12 : 1);
+    const vein = veins[i]!;
     const pleat = Math.sin(u*49 + mottle*2 + v*4) * (name === "FieldPoppy" ? 0.24 : velvet?0.023:0.055);
     const relief = velvet ? fibre*0.023 + grain*0.068 : fibre*0.049 + grain*0.035;
-    heights[i] = vein*0.14 + (succulent ? grain*0.015 : relief + pleat);
+    heights[i] = vein*0.14 + relief + pleat;
     // Pack pigment variation, veins, roughness and markings in one fetch.
     detail[offset] = byte(0.5 + mottle*0.38 + fibre*(velvet?0.14:0.24) + grain*0.21 + pleat*0.34);
     detail[offset+1] = byte(vein);

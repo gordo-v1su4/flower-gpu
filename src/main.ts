@@ -191,7 +191,7 @@ const flowerGroup = new Group();
 flowerGroup.add(flower.mesh);
 scene.add(flowerGroup);
 
-const ambient=new HemisphereLight(0xf4f6ee,0x59645c,0.65);
+const ambient=new HemisphereLight(0xedf2ff,0x756475,0.65);
 scene.add(ambient);
 const key = new DirectionalLight(0xfff5ec, 2.2);
 key.position.set(3, 5, 4);
@@ -261,19 +261,21 @@ function frame(now: number): void {
     renderer.toneMappingExposure=lightingSettings.exposure;
     {
       const backlit=lightingSettings.lighting==='Backlit',daylight=lightingSettings.lighting==='Daylight';
-      ambient.intensity=(backlit?0.12:daylight?0.52:0.32)*lightingSettings.fillStrength;
-      scene.environmentIntensity=(daylight?0.46:backlit?0.13:0.29)*lightingSettings.environmentStrength;
-      key.intensity=(backlit?0.54:daylight?3.1:1.94)*lightingSettings.keyStrength;
-      warm.intensity=(backlit?2.65:daylight?0.66:1.08)*lightingSettings.rimStrength;
-      key.color.set(daylight?0xe3efff:0xfff0dd);
-      warm.color.set(daylight?0xc6ddff:0xffdbaf);
-      const az=lightingSettings.lightAngle*Math.PI/180,el=lightingSettings.lightElevation*Math.PI/180;
+      ambient.intensity=(backlit?0.21:daylight?0.68:0.29)*lightingSettings.fillStrength;
+      scene.environmentIntensity=(daylight?0.36:backlit?0.15:0.26)*lightingSettings.environmentStrength;
+      key.intensity=(backlit?0.83:daylight?2.85:2.34)*lightingSettings.keyStrength;
+      warm.intensity=(backlit?2.7:daylight?0.59:0.92)*lightingSettings.rimStrength;
+      key.color.set(daylight?0xfff8ed:backlit?0xdbe6ff:0xfff3e9);
+      warm.color.set(daylight?0xd5e2ff:backlit?0xffd496:0xffe5d3);
+      const az=lightingSettings.lightAngle*Math.PI/180;
+      const el=lightingSettings.lightElevation*Math.PI/180*(daylight?1:backlit?0.54:0.74);
       const angle=az+(daylight?1.94:0);
       key.position.set(Math.sin(angle)*Math.cos(el)*6,Math.sin(el)*6,Math.cos(angle)*Math.cos(el)*6);
-      warm.position.set(-Math.sin(angle)*4,-2,-Math.cos(angle)*5);
+      warm.position.set(-Math.sin(angle)*4,-1.45,-Math.cos(angle)*5);
       if(backlit){
-        const viewingCamera=studyView===null?camera:ortho;
-        warm.position.set(-viewingCamera.position.x*0.8,0.65-(viewingCamera.position.y-0.65)*0.8,-viewingCamera.position.z*0.8);
+        // Offset the backlight so one side catches a rim even from above.
+        const eye=(studyView===null?camera:ortho).position;
+        warm.position.set(-eye.x*0.7-3.2*Math.sin(az),0.7-eye.y*0.7,-eye.z*0.7-3.2*Math.cos(az));
       }
       rimDirection.value.copy(warm.position).normalize();
       rimPower.value=warm.intensity;

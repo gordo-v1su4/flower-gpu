@@ -72,6 +72,20 @@ test("open preview uses the final morph pose and playback stays chronological", 
   expect(surface.poses[0]).not.toEqual(open);
 });
 
+test("a partially open preview matches the final interpolated frame and normals", () => {
+  const settings=createSettings();
+  settings.segments=12;
+  settings.widthSegments=8;
+  const previews:{positions:Float32Array;normal:Float32Array}[]=[];
+  const mesh=prepareSurface(settings,frame=>previews.push(frame),0.25);
+  expect(previews).toHaveLength(1);
+  expect(mesh.times.slice(1,3)).toEqual([0.17,0.33]);
+  for (let i=0;i<previews[0]!.positions.length;i+=103) {
+    expect(previews[0]!.positions[i]).toBeCloseTo((mesh.poses[1]![i]!+mesh.poses[2]![i]!)/2,5);
+    expect(previews[0]!.normal[i]).toBeCloseTo((mesh.normals[1]![i]!+mesh.normals[2]![i]!)/2,5);
+  }
+});
+
 test("pigment maps are repeatable and the lily carries a separate freckle mask", () => {
   function pixels(name: string) {
     const texture = createSurfaceTextures(name);

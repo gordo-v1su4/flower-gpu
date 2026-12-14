@@ -15,7 +15,7 @@ function radialLayout(s:FlowerSettings):Attachment[] {
     const variation=(Math.sin(id*127.1+s.variationSeed*31.7)*43758.5453)%1;
     const lengthVariation=1+variation*s.petalRandomness;
     const widthVariation=1+Math.sin(id*73.17+s.variationSeed)*s.petalRandomness*0.8;
-    const spiral=['chrysanthemum','rosette'].includes(kind);
+    const spiral=kind==='chrysanthemum';
     const layer=spiral?id/Math.max(1,count-1):counts.length>1?ring/(counts.length-1):id/Math.max(1,count-1);
     const t=kind==='lily' ? (j%2===0 ? 0.15 : 0.66)
       : kind==='peony'?Math.max(0,Math.min(1,layer+Math.sin(id*4.71+s.variationSeed)*0.035)):layer;
@@ -31,7 +31,7 @@ function radialLayout(s:FlowerSettings):Attachment[] {
   return result;
 }
 
-type Patch={width:number;length:number;curveT?:number;wrap?:number;ruffle?:number;cup?:number;delay?:number;scallop?:boolean;succulent?:boolean};
+type Patch={width:number;length:number;curveT?:number;wrap?:number;ruffle?:number;cup?:number;delay?:number;scallop?:boolean};
 /** Shared optional patch primitive. Species choose their layout, proportions,
  * families and articulation separately; no matching topology between specimens. */
 function patch(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,o:Patch,cache?:Map<string,number[]>):Point {
@@ -46,7 +46,7 @@ function patch(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,o:Patch,
   const length=s.length*a.scale*a.length*o.length;
   const width=s.width*a.scale*a.width*o.width;
   const base=mix(s.baseWidth,1,smooth(v/0.25));
-  const shape=o.succulent ? Math.sin(v*Math.PI)**0.72*(0.65+v*0.35) : o.scallop ? Math.sin(v*Math.PI*0.5)**0.65*(1-0.16*smooth((v-0.65)/0.35)) : outline(s.petalProfile,v);
+  const shape=o.scallop ? Math.sin(v*Math.PI*0.5)**0.65*(1-0.16*smooth((v-0.65)/0.35)) : outline(s.petalProfile,v);
   const edgeVariation=o.scallop?1+0.018*Math.sin(v*5+signed*3):ruffle(s.petalProfile,v,signed);
   // Each cupped peony petal occupies one angular slot. Unbounded rectangular
   // sheets wrapped around the small inner radius folded across their neighbors.
@@ -59,7 +59,7 @@ function patch(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,o:Patch,
   const ox=mix(x,Math.sin(angle)*Math.abs(radius),wrap);
   radius=mix(radius,Math.cos(angle)*radius,wrap);
   const rim=o.scallop ? smooth((v-0.55)/0.45)*(0.18*signed*signed+0.018*(1+Math.cos(signed*Math.PI*4))) : 0;
-  const oy=a.height+h*length+cup*Math.sin(theta)+Math.abs(signed)**3*Math.sin(v*18+a.id)*v**4*(o.ruffle??0)-rim*length*Math.cos(theta)+(o.succulent?0.075*(1-signed*signed)*Math.sin(v*Math.PI):0);
+  const oy=a.height+h*length+cup*Math.sin(theta)+Math.abs(signed)**3*Math.sin(v*18+a.id)*v**4*(o.ruffle??0)-rim*length*Math.cos(theta);
   radius-=rim*length*Math.sin(theta);
   const delay=(o.delay??0.25)*(1-a.t),bloom=smooth((p-delay)/(1-delay));
   const budR=mix(a.radius,0.035,v)+Math.sin(v*Math.PI)*s.length*mix(0.24,0.38,a.t);
@@ -128,8 +128,9 @@ function meadowLayout(s: FlowerSettings) {
     a.t = inner === count ? 0.5 : a.ring / (short ? 2 : 1);
     const slot = index < 0 ? a.id + 0.25 : outer ? index - inner + 0.5 : index;
     if (index < 0) {
-      a.length *= 0.675;
-      a.width *= 0.87;
+      // Short, cupped rays just clear the central disk.
+      a.length *= 0.44;
+      a.width *= 0.51;
     }
     a.angle = 0.32 + slot * Math.PI * 2 / a.count + Math.sin(a.id * 5.7 + s.variationSeed) * s.angularJitter;
     a.radius = s.phyllotaxisStartRadius + s.radialSpan * a.t;
@@ -163,7 +164,9 @@ const meadow: SurfaceDefinition = {
       point[0] += sweep * Math.cos(a.angle);
       point[2] -= sweep * Math.sin(a.angle);
       if (sunflower) {
-        point[1] += opening * v * (0.07 * q*q + 0.042*Math.cos(6*q + v*3) + 0.27*(1-a.t));
+        const bud=a.ring===0;
+        point[1] += opening * v * (0.07*q*q + 0.042*Math.cos(6*q + v*3)
+          + (bud ? 0.12+0.06*q*q : 0.27*(1-a.t)));
       }
     }
     return point;
@@ -171,7 +174,19 @@ const meadow: SurfaceDefinition = {
 };
 
 const chrysanthemum:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{width:0.72,length:mix(0.52,1.12,a.t),curveT:a.t**3,ruffle:0.006,cup:0.7,delay:0.38},c)};
-const rosette:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{width:1,length:1,wrap:0,cup:0.2,delay:0.15,succulent:true},c)};
+const anemone:SurfaceDefinition={
+  layout:meadowLayout,
+  evaluate(s,a,u,v,p,cache) {
+    const q=2*u-1, phase=a.id*9.71+s.variationSeed;
+    const pleat=Math.sin(15*q+2*v+phase);
+    const rim=0.17*q*q + 0.022*pleat + 0.025*Math.sin(7*q+phase);
+    const point=patch(s,a,u,v,p,{
+      width:0.72+0.38*v, length:1-rim*v**3, wrap:0.48, cup:0.31, ruffle:0.023,
+    },cache);
+    point[1]+=v*v*(0.036*pleat+0.103*q*Math.sin(phase)+0.042*Math.cos(phase));
+    return point;
+  },
+};
 const lily:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{
   width:(a.id%2?0.8:1.14)*(1.13-0.24*v*v),length:a.id%2?1.18:1.26,cup:0.32,ruffle:0.04,delay:0.08},c)};
 const passion:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p,c)=>patch(s,a,u,v,p,{
@@ -240,13 +255,13 @@ export const SURFACES:Record<string,SurfaceDefinition>={
   CopperRose:{layout:attachments,evaluate:evaluateSurface},
   VelvetDahlia:{layout:attachments,evaluate:evaluateSurface},
   SunburstDahlia:rolled, PomponChrysanthemum:rolled,
-  SoftPeony:peony,GardenChrysanthemum:chrysanthemum,StoneRosette:rosette,
+  SoftPeony:peony,GardenChrysanthemum:chrysanthemum,BlueAnemone:anemone,
   StargazerLily:lily,PassionFlower:passion,
 };
 
 /** Bind every blade to the receptacle, including through wind and scrubbing. */
 export function attachmentSocket(s:FlowerSettings,a:Attachment):Point {
-  const radius=s.name==='StoneRosette'?0.06+0.1*a.t:0.055+0.1*a.t;
+  const radius=0.055+0.1*a.t;
   return [Math.sin(a.angle)*radius,0.025+(1-a.t)*0.025,Math.cos(a.angle)*radius];
 }
 
@@ -285,7 +300,7 @@ export function unfold(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,
 }
 
 export function usesRoundBud(name:string) {
-  return name !== "SoftPeony" && name !== "StoneRosette";
+  return name !== "SoftPeony";
 }
 
 export function evaluateSpecimenSurface(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,cache?:Map<string,number[]>):Point {
