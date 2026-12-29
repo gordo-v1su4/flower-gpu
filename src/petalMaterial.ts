@@ -1,5 +1,5 @@
 import { Color, DoubleSide, MeshSSSNodeMaterial, Vector3 } from "three/webgpu";
-import { abs, attribute, cameraProjectionMatrix, clamp, cos, cross, dot, float, max, mix, modelViewMatrix, normalMap, normalWorld, positionLocal, pow, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
+import { abs, attribute, cameraProjectionMatrix, clamp, cos, cross, dot, float, frontFacing, max, mix, modelViewMatrix, normalMap, normalWorld, positionLocal, pow, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 import { brushMap, brushStrength } from "./petalBrush";
 import type { Wind } from "./wind";
 import { hasPetalSectors } from "./speciesSurfaces";
@@ -143,12 +143,16 @@ export function createSurfaceMaterial(s: FlowerSettings) {
   const bladeVec = petalRef.sub(pivot);
   const bladeDir = bladeVec.div(max(bladeVec.length(), float(0.001)));
   const forceMag = force.length();
-  const scaledForce = force.mul(openness).mul(brushStrength).mul(slotted ? 0.56 : 0.74);
-  const rawAxis = cross(bladeDir, scaledForce.add(vec3(0, forceMag.mul(0.26), 0)));
+  const petalReach = smoothstep(0.22, 1.12, petalRef.xz.length());
+  const scaledForce = force.mul(openness).mul(brushStrength).mul(petalReach).mul(slotted ? 0.44 : 0.58);
+  const rawAxis = cross(bladeDir, scaledForce.add(vec3(0, forceMag.mul(0.06).mul(petalReach), 0)));
   const axisLen = rawAxis.length();
   const rotAxis = rawAxis.div(max(axisLen, float(0.0001)));
-  const bendFactor = pow(along, 1.35).mul(smoothstep(0.03, 0.16, along));
-  const brushAngle = clamp(axisLen, 0, 0.52).mul(bendFactor).mul(smoothstep(0.001, 0.012, axisLen));
+  // Smooth asymptotic cap (~14 deg max) + NaN-free spine bend so strong one-way
+  // strokes never flip petals past vertical or tear open dark gaps in the heart.
+  const bendFactor = along.mul(smoothstep(0.04, 0.22, along));
+  const saturatedAngle = float(0.25).mul(axisLen.div(axisLen.add(0.45)));
+  const brushAngle = saturatedAngle.mul(bendFactor).mul(smoothstep(0.001, 0.012, axisLen));
   const cB = cos(brushAngle), sB = sin(brushAngle);
   const rel = positionLocal.sub(pivot);
   const brushed = pivot.add(
@@ -177,7 +181,10 @@ export function createSurfaceMaterial(s: FlowerSettings) {
   material.opacityNode=float(1).sub(transmission.mul(transmission).mul(thin).mul(0.53));
   const glow=transmission.mul(rimPower).mul(thin).mul(thin)
     .mul(back.mul(back).mul(0.74).add(0.08)).mul(edge.mul(0.22).add(1));
-  material.emissiveNode=pigment.mul(glow).mul(vec3(0.86,0.66,0.51));
+  // Soft transmitted scatter on back-facing petal surfaces prevents dark/black
+  // patches when petals curl or deflect under strong brushing.
+  const backFaceLift = mix(float(0.22).add(transmission.mul(0.22)), float(0), frontFacing);
+  material.emissiveNode=pigment.mul(glow.mul(vec3(0.86,0.66,0.51)).add(backFaceLift));
   material.roughnessNode=clamp(roughness.add(map.b.sub(0.5).mul(detail).mul(0.38)),0.08,1);
   material.specularIntensityNode=specular;
   material.normalNode=normalMap(texture(maps.normal,coords),vec2(detail.mul(1.38)));
