@@ -6,6 +6,20 @@ import { hasPetalSectors } from "./speciesSurfaces";
 import type { FlowerSettings } from "./settings";
 import { createSurfaceTextures } from "./surfaceTextures";
 
+const RAY_DISK_SPECIES = new Set([
+  "Sunflower", "ObsidianSunflower", "FrostAster", "CoralGerbera", "ChampagneDaisy", "CrimsonGerbera",
+]);
+
+type RadialOuterPalette = { bottom: string; top: string; tip: string; mix: number; pow: number };
+const RADIAL_OUTER: Record<string, RadialOuterPalette> = {
+  TwilightRose: { bottom: "#2a091b", top: "#531c3c", tip: "#9a6c86", mix: 0.94, pow: 1.1 },
+  PlumPeony: { bottom: "#3b0a1d", top: "#6e1b36", tip: "#a84460", mix: 0.88, pow: 0.95 },
+  EmberLotus: { bottom: "#132032", top: "#2e4866", tip: "#9ab4cc", mix: 0.96, pow: 0.72 },
+  AbyssalDahlia: { bottom: "#061522", top: "#0e384e", tip: "#805234", mix: 0.9, pow: 0.88 },
+  AutumnAmaryllis: { bottom: "#1a1f18", top: "#384638", tip: "#b6bea8", mix: 0.92, pow: 1.0 },
+  VelvetAnemone: { bottom: "#2e060b", top: "#86151e", tip: "#b62630", mix: 0.92, pow: 1.0 },
+};
+
 export const rimDirection = uniform(new Vector3(0,-1,0));
 export const rimPower = uniform(1);
 
@@ -34,19 +48,38 @@ export function createSurfaceMaterial(s: FlowerSettings) {
   const tone=map.r.sub(0.5).mul(detail);
   const edge=smoothstep(0.79,1,abs(across));
   const length=along.add(tone.mul(0.13));
-  const baseEnd=s.name==='FieldPoppy'?0.32:s.name==='OxeyeDaisy'?0.36:s.name==='Sunflower'?0.6:0.8;
+  const baseEnd=s.name==='FieldPoppy'||s.name==='TigerMallow'?0.32:s.name==='OxeyeDaisy'?0.36:RAY_DISK_SPECIES.has(s.name)?0.6:0.8;
   let color=mix(mix(bottom,top,smoothstep(0.04,baseEnd,length)),tip,smoothstep(0.68,1,length).mul(0.68));
-  if (s.name==='Sunflower') {
-    // The disk hides the first part of each blade. Start the amber wash
-    // at its visible edge, with a little streaking along the veins.
+  if (RAY_DISK_SPECIES.has(s.name)) {
+    // The disk hides the first part of each blade. Start the pigment wash
+    // at its visible edge, with natural streaking along the veins.
     const ray=length.add(tone.mul(0.15)).sub(map.g.mul(markings).mul(0.052));
     color=mix(mix(bottom,top,smoothstep(0.36,0.73,ray)),tip,smoothstep(0.62,1,ray).mul(0.82));
+  }
+  const outerPalette = RADIAL_OUTER[s.name];
+  if (outerPalette) {
+    const oBot = uniform(new Color(outerPalette.bottom));
+    const oTop = uniform(new Color(outerPalette.top));
+    const oTip = uniform(new Color(outerPalette.tip));
+    const outerCol = mix(mix(oBot, oTop, smoothstep(0.04, baseEnd, length)), oTip, smoothstep(0.68, 1, length).mul(0.68));
+    color = mix(color, outerCol, pow(clamp(attribute("radialT", "float"), 0, 1), outerPalette.pow).mul(outerPalette.mix));
   }
   if (s.name==='StargazerLily') {
     const stripe=float(1).sub(smoothstep(0.1,0.93,abs(across).add(tone.mul(0.34))));
     color=mix(mix(bottom,top,smoothstep(0,0.45,along)),tip,stripe.mul(0.9));
     const spots=map.a.mul(0.97);
     color=mix(color,uniform(new Color(s.materialVeinColor)).mul(0.24),spots.mul(markings));
+  }
+  if (s.name==='TigerMallow') {
+    const darkRay = float(1).sub(smoothstep(0.04, 0.34, abs(across).add(tone.mul(0.12)))).mul(smoothstep(0.16, 0.58, along));
+    const spotInk = uniform(new Color(s.materialVeinColor));
+    color = mix(color, spotInk, clamp(map.a.mul(0.88).add(darkRay.mul(0.62)), 0, 0.9).mul(markings));
+  }
+  if (s.name==='MidnightClematis') {
+    const midrib = float(1).sub(smoothstep(0.02, 0.34, abs(across).add(tone.mul(0.1)))).mul(smoothstep(0.05, 0.25, along));
+    color = mix(color, uniform(new Color(s.materialVeinColor)), midrib.mul(0.76));
+    const rim = clamp(smoothstep(0.58, 0.96, abs(across)).add(smoothstep(0.86, 1.0, along)), 0, 1);
+    color = mix(color, uniform(new Color(s.materialBorderColor)), rim.mul(0.64));
   }
   if (s.name==='BlueAnemone') {
     const halo=smoothstep(0.21,0.43,length.add(map.g.mul(0.047)).add(tone.mul(0.24)));
@@ -61,8 +94,16 @@ export function createSurfaceMaterial(s: FlowerSettings) {
     const blush=smoothstep(0.51,1,length.add(abs(across).mul(0.18)).add(map.g.mul(0.09).mul(markings)));
     color=mix(color,tip,blush.mul(0.76));
   }
-  if (s.name==='CopperRose'||s.name==='SoftPeony') {
+  if (s.name==='CopperRose'||s.name==='SoftPeony'||s.name==='TwilightRose') {
     color=mix(color,tip,smoothstep(0.72,1,abs(across)).mul(0.36));
+  }
+  if (s.name==='PlumPeony'||s.name==='EmberLotus') {
+    const frost = clamp(smoothstep(0.66, 0.98, abs(across)).add(smoothstep(0.8, 1.0, along)), 0, 1);
+    color = mix(color, uniform(new Color(s.materialHighlightColor)), frost.mul(s.name==='PlumPeony'?0.48:0.32));
+  }
+  if (s.name==='AutumnAmaryllis') {
+    const throat = float(1).sub(smoothstep(0.08, 0.38, along));
+    color = mix(color, uniform(new Color("#4c1208")), throat.mul(0.82));
   }
   const variation=seed.mul(s.materialColorVariation).add(1);
   const radialRamp=clamp(mix(radialInner,radialOuter,pow(attribute('radialT','float'),radialPower)),radialFloor,1.5);
@@ -71,33 +112,44 @@ export function createSurfaceMaterial(s: FlowerSettings) {
     .mul(clamp(tone.mul(0.93).add(1).sub(veins.mul(1.18)).add(edge.mul(0.08)),0.24,1.55))
     .mul(mix(0.62,1,smoothstep(0.03,0.61,along)));
   const material=new MeshSSSNodeMaterial({side:DoubleSide});
-  // Both forces bend the tip and twist its margins around a fixed socket.
-  const travel=positionLocal.x.mul(dx).add(positionLocal.z.mul(dz));
-  const wave=time.sub(travel.mul(2.5)).sub(along.mul(1.7)).add(seed.mul(2.9));
-  const twist=sin(wave.mul(1.47).add(id.mul(71))).mul(across);
-  const flutter=sin(wave).add(twist.mul(0.53));
-  // Use physical radius instead of instance order so the entire heart
-  // stays still even for a single ring of long, broad petals.
-  const outer=smoothstep(0.26,1.27,positionLocal.xz.length());
-  const flex=along.mul(along).mul(outer);
+  const radialAttr = clamp(attribute("radialT", "float"), 0, 1);
+  // Spatially coherent traveling breeze (subtle per-petal lag instead of chaotic
+  // phase inversion) prevents overlapping petals from slicing through each other.
+  const travel = positionLocal.x.mul(dx).add(positionLocal.z.mul(dz));
+  const wave = time.sub(travel.mul(2.1)).sub(along.mul(1.5)).add(seed.mul(0.24));
+  const twist = sin(wave.mul(1.32).add(seed.mul(0.35))).mul(across).mul(0.38);
+  const flutter = sin(wave).add(twist);
+  // Radial + layer falloff keeps the flower heart calm while outer petals flex freely.
+  const outer = smoothstep(0.26, 1.32, positionLocal.xz.length());
+  const layerFreedom = mix(0.45, 1.0, radialAttr);
+  const flex = along.mul(along).mul(outer).mul(layerFreedom);
   // PositionLocal is the open rest pose on WebGPU. Bring the brush target
   // towards the receptacle as the head closes, including in perspective.
-  const target=mix(vec3(0,along.mul(0.9),0),positionLocal,openness);
-  const projected=cameraProjectionMatrix.mul(modelViewMatrix.mul(vec4(target,1)));
-  const screen=projected.xy.div(projected.w).mul(0.5).add(0.5);
-  const push=texture(brushMap,screen).level(0).rg.mul(255).sub(128).div(127);
+  const target = mix(vec3(0, along.mul(0.9), 0), positionLocal, openness);
+  const projected = cameraProjectionMatrix.mul(modelViewMatrix.mul(vec4(target, 1)));
+  const screen = projected.xy.div(projected.w).mul(0.5).add(0.5);
+  const push = texture(brushMap, screen).level(0).rg.mul(255).sub(128).div(127);
   // Project the pointer vector onto each local axis so gestures follow
   // the hand after orbit, including side and underneath inspection.
-  const direction=vec3(dot(modelViewMatrix.element(0).xy,push),
-    dot(modelViewMatrix.element(1).xy,push),dot(modelViewMatrix.element(2).xy,push));
-  const slotted=hasPetalSectors(s.name);
-  const bend=direction.mul(flex).mul(openness).mul(brushStrength).mul(slotted?0.14:0.22);
-  const lift=flutter.mul(breeze).mul(flex);
-  const radial=clamp(lift.mul(0.49),-0.135,0.135);
-  const drift=flex.mul(breeze).mul(sin(wave.add(0.84))).mul(slotted?0:0.44);
-  material.positionNode=positionLocal.add(bend).add(vec3(
-    positionLocal.x.mul(radial).add(dx.mul(drift)),lift,
-    positionLocal.z.mul(radial).add(dz.mul(drift))));
+  const direction = vec3(
+    dot(modelViewMatrix.element(0).xy, push),
+    dot(modelViewMatrix.element(1).xy, push),
+    dot(modelViewMatrix.element(2).xy, push),
+  );
+  const slotted = hasPetalSectors(s.name);
+  const brushFlex = along.mul(smoothstep(0.18, 1.05, positionLocal.xz.length()));
+  const pushMag = clamp(push.length(), 0, 1.5);
+  const brushPart = vec3(0, pushMag.mul(0.14).mul(mix(0.3, 1, radialAttr)), 0);
+  const bend = direction.mul(brushFlex).mul(openness).mul(brushStrength).mul(slotted ? 0.34 : 0.46)
+    .add(brushPart.mul(brushFlex).mul(openness).mul(brushStrength));
+  const lift = flutter.mul(breeze).mul(flex).mul(0.72);
+  const radial = clamp(lift.mul(0.42), -0.11, 0.11);
+  const drift = flex.mul(breeze).mul(sin(wave.add(0.84))).mul(slotted ? 0.12 : 0.38);
+  material.positionNode = positionLocal.add(bend).add(vec3(
+    positionLocal.x.mul(radial).add(dx.mul(drift)),
+    lift,
+    positionLocal.z.mul(radial).add(dz.mul(drift)),
+  ));
   material.colorNode=pigment;
   // Thin tissue passes more diffuse backlight than the rib and basal folds.
   // Use the actual light direction and power in every camera.
@@ -134,8 +186,8 @@ export function createSurfaceMaterial(s: FlowerSettings) {
     lastWindTime=wind.time;
     dx.value=Math.cos(wind.heading);
     dz.value=Math.sin(wind.heading);
-    const soft=s.name==='FieldPoppy'||s.name==='GardenCosmos'||s.name==='OxeyeDaisy';
-    const packed=s.instanceCount>=100 || s.name==='CopperRose'||s.name==='SoftPeony';
+    const soft=s.name==='FieldPoppy'||s.name==='TigerMallow'||s.name==='GardenCosmos'||s.name==='OxeyeDaisy';
+    const packed=s.instanceCount>=100 || s.name==='CopperRose'||s.name==='TwilightRose'||s.name==='SoftPeony'||s.name==='PlumPeony'||s.name==='EmberLotus';
     const amplitude=packed?0.092:soft?0.155:0.118;
     breeze.value=Math.min(packed?0.135:0.21,wind.flutter*s.windFlutter*amplitude)*(0.025+0.975*open);
   },update() {

@@ -22,6 +22,7 @@ import { lightingSettings } from "./lighting";
 import { interaction, trackPetalBrush } from "./petalBrush";
 import { createBloomPlayback } from "./playback";
 import { rimDirection, rimPower } from "./petalMaterial";
+import { getSurfaceRevision } from "./surfaceFlower";
 
 const canvas = document.querySelector("#view");
 const status = document.querySelector("#status");
@@ -41,6 +42,8 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 
 const scene = new Scene();
 const backdrop = new Color("#0d110f");
@@ -92,7 +95,7 @@ let studyView: StudyView | null = defaultView();
 
 function fitOrtho(): void {
   const aspect = window.innerWidth / window.innerHeight;
-  const panel = document.body.classList.contains("panel-hidden") || window.innerWidth <= 900 ? 0 : (document.getElementById("studio-panel")?.offsetWidth ?? 276) + 20;
+  const panel = document.body.classList.contains("panel-hidden") || window.innerWidth <= 900 ? 0 : (document.getElementById("studio-panel")?.offsetWidth ?? 396) + 20;
   const available = (window.innerWidth - panel) / window.innerHeight;
   const halfHeight = Math.max(2.32, 2.15 / available);
   const offset = halfHeight * panel / window.innerHeight * (available > 1.1 ? 0.46 : 0.88);
@@ -197,7 +200,7 @@ const key = new DirectionalLight(0xfff5ec, 2.2);
 key.position.set(3, 5, 4);
 scene.add(key);
 key.castShadow=true;
-key.shadow.mapSize.set(2048,2048);
+key.shadow.mapSize.set(1536,1536);
 key.shadow.camera.left=-3;key.shadow.camera.right=3;
 key.shadow.camera.top=3;key.shadow.camera.bottom=-3;
 key.shadow.bias=-0.0003;
@@ -210,6 +213,7 @@ scene.add(warm);
 const panel = createPanel(settings, flower, setBackdrop, name=>{
   const usingDefault = studyView === defaultView();
   specimens.select(name);
+  renderer.shadowMap.needsUpdate = true;
   if (usingDefault) snapFlowerView(defaultView());
   try {sessionStorage.setItem('flora-specimen',name);} catch { /* Optional reload convenience. */ }
 });
@@ -240,6 +244,7 @@ function applyMotion(mode: MotionMode, dt: number): void {
 
 let presented = false;
 let frameSamples=0,frameTotal=0,submitTotal=0;
+let lastShadowRevision=-1, lastLightKey="", shadowTick=0;
 const loading = document.querySelector<HTMLElement>("#loading");
 
 function showError(error: unknown): void {
@@ -257,9 +262,13 @@ function frame(now: number): void {
     applyMotion(settings.motionMode, dt);
     if (studyView === null) controls.update(dt);
     else inspection.update(dt);
-    updateBrush(dt);
+    const brushMoved = updateBrush(dt);
     renderer.toneMappingExposure=lightingSettings.exposure;
-    {
+    const eye=(studyView===null?camera:ortho).position;
+    const lightKey=`${lightingSettings.lighting}:${lightingSettings.fillStrength}:${lightingSettings.environmentStrength}:${lightingSettings.keyStrength}:${lightingSettings.rimStrength}:${lightingSettings.lightAngle}:${lightingSettings.lightElevation}:${lightingSettings.lighting==='Backlit'?`${eye.x.toFixed(2)},${eye.y.toFixed(2)},${eye.z.toFixed(2)}`:""}`;
+    if (lightKey !== lastLightKey) {
+      lastLightKey = lightKey;
+      renderer.shadowMap.needsUpdate = true;
       const backlit=lightingSettings.lighting==='Backlit',daylight=lightingSettings.lighting==='Daylight';
       ambient.intensity=(backlit?0.21:daylight?0.68:0.29)*lightingSettings.fillStrength;
       scene.environmentIntensity=(daylight?0.36:backlit?0.15:0.26)*lightingSettings.environmentStrength;
@@ -274,11 +283,15 @@ function frame(now: number): void {
       warm.position.set(-Math.sin(angle)*4,-1.45,-Math.cos(angle)*5);
       if(backlit){
         // Offset the backlight so one side catches a rim even from above.
-        const eye=(studyView===null?camera:ortho).position;
         warm.position.set(-eye.x*0.7-3.2*Math.sin(az),0.7-eye.y*0.7,-eye.z*0.7-3.2*Math.cos(az));
       }
       rimDirection.value.copy(warm.position).normalize();
       rimPower.value=warm.intensity;
+    }
+    const rev = getSurfaceRevision();
+    if (rev !== lastShadowRevision || !presented || brushMoved || settings.motionMode === "bloom" || settings.motionMode === "rotate" || (settings.motionMode === "sway" && (++shadowTick & 1) === 0)) {
+      lastShadowRevision = rev;
+      renderer.shadowMap.needsUpdate = true;
     }
     renderer.render(scene, studyView === null ? camera : ortho);
     frameSamples++; frameTotal+=interval; submitTotal+=performance.now()-submitStart;

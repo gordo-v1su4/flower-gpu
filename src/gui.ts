@@ -35,6 +35,19 @@ const DESCRIPTIONS: Record<string, string> = {
   OxeyeDaisy: "Two staggered rows of white rays surround a dome of golden florets.",
   Sunflower: "Two rows of pointed yellow petals surround a dark spiral of florets dusted with pollen.",
   GardenCosmos: "Eight fluted pink petals with notched tips fan out from a small golden center.",
+  TwilightRose: "Warm apricot-coral inner spirals open into translucent blush and deep plum outer petals.",
+  ObsidianSunflower: "Burnished bronze-and-gold ray petals surround a dark obsidian Fibonacci seed disc.",
+  MidnightClematis: "Eight gossamer indigo petals with crimson midribs, glowing violet rims, and a stamen crown.",
+  TigerMallow: "Six broad scalloped petals patterned with warm amber rays and dark tortoiseshell spots.",
+  FrostAster: "Slender glacier-blue and silver ray petals radiate from a dark pollen-flecked disc.",
+  PlumPeony: "Frosted violet-plum inner ruffles and golden stamens nest inside deep wine guard petals.",
+  CoralGerbera: "Luminous salmon-coral petals fade to soft lilac tips around a dark espresso floret disc.",
+  ChampagneDaisy: "Sculptural ribbed blush-to-pearl petals frame a warm bronze Fibonacci seed disc.",
+  CrimsonGerbera: "Sharp striated blood-crimson rays encircle a deep oxblood and magenta floret crown.",
+  EmberLotus: "A glowing peach-apricot heart rests inside translucent midnight-slate outer petals.",
+  AbyssalDahlia: "Electric turquoise inner curls transition outward into dark petrol-blue outer petals.",
+  AutumnAmaryllis: "Four golden-saffron inner petals cross over four dark forest-and-sage outer petals.",
+  VelvetAnemone: "Champagne inner tiers deepen into velvety ruby-crimson petals around golden stamens.",
 };
 
 export function createPanel(
@@ -139,8 +152,9 @@ export function createPanel(
   };
 
   const paintAccent = (): void => {
-    // The stripe and rim carry the strongest pigment on pale flowers.
-    const topWeight = settings.name === "StargazerLily" ? 28 : settings.name === "SacredLotus" ? 40 : 83;
+    // The stripe and rim carry the strongest pigment on pale or dark-cored flowers.
+    const topWeight = settings.name === "StargazerLily" || settings.name === "MidnightClematis" || settings.name === "ObsidianSunflower" ? 28
+      : settings.name === "SacredLotus" || settings.name === "PlumPeony" ? 40 : 83;
     const petal = `color-mix(in srgb, ${settings.materialColorTop} ${topWeight}%, ${settings.materialTipColor})`;
     const pigment = backdrop === "gray" ? 48 : settings.name === "Sunflower" ? 87 : 65;
     document.documentElement.style.setProperty("--accent", `color-mix(in srgb, ${petal} ${pigment}%, white)`);
@@ -234,6 +248,12 @@ export function createPanel(
   const gui = new GUI({ title: "Botanical studio" });
   gui.domElement.id = "studio-panel";
   gui.domElement.querySelector(":scope > .lil-title")?.remove();
+  const studioBody = gui.domElement.querySelector<HTMLElement>(":scope > .lil-children");
+  if (studioBody) studioBody.id = "studio-panel-body";
+  const studioBar = document.createElement("div");
+  studioBar.className = "studio-bar";
+  studioBar.innerHTML = `<button class="studio-toggle" type="button" data-action="toggle-panel" aria-expanded="true" aria-controls="studio-panel-body"><svg class="studio-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg><span>Botanical studio</span></button><button class="studio-reset" type="button" data-action="reset-view">Reset view</button>`;
+  gui.domElement.prepend(studioBar);
   controllers.push(gui.add(settings, "materialStyle", ["Botanical", "Veined", "Smooth"])
     .name("Petal finish").onChange(() => flower.updateMaterial()));
   gui.add(lightingSettings, "lighting", ["Soft studio", "Backlit", "Daylight"]).name("Light setup");
@@ -253,7 +273,10 @@ export function createPanel(
   for (const preset of PRESETS) {
     const choice = flowers.add({ pick: () => startPreset(preset.name) }, "pick").name(presetLabel(preset.name));
     choice.domElement.classList.add("preset-choice");
-    choice.domElement.style.setProperty("--petal", preset.materialColorTop);
+    const swatch = ["MidnightClematis", "ObsidianSunflower", "PlumPeony"].includes(preset.name)
+      ? preset.materialTipColor
+      : preset.materialColorTop;
+    choice.domElement.style.setProperty("--petal", swatch);
     presetRows.push({ name: preset.name, row: choice.domElement });
   }
   const form = { current: "Natural" };

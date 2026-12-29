@@ -41,15 +41,18 @@ export function shapeFor(name: string): ShapeSettings {
       inner = [1.32, 1.12, 0.62, 0.72]; outer = [1.45, 1.4, 1.12, 1.24];
       heights = [0.04, 0.03, 0.02, 0.01]; span = 0.04; cup = 0.22; break;
     case "ray":
-      inner = [1.49, 1.53, 1.29, 1.52]; outer = [1.53, 1.62, 1.56, 1.95];
-      if (name === "GardenCosmos") inner = outer = [1.36, 1.45, 1.02, 1.24];
-      if (name === "Sunflower") {
-        inner = [1.57,1.47,1.3,1.52]; outer = [1.61,1.54,1.53,1.75];
+      inner = [1.22, 1.38, 1.52, 1.72]; outer = [1.34, 1.52, 1.68, 1.92];
+      if (name === "GardenCosmos") inner = outer = [1.14, 1.28, 1.18, 1.38];
+      if (name === "Sunflower" || name === "ObsidianSunflower" || name === "FrostAster" || name === "CoralGerbera" || name === "ChampagneDaisy" || name === "CrimsonGerbera") {
+        inner = [1.32, 1.44, 1.52, 1.66]; outer = [1.46, 1.58, 1.72, 1.88];
       }
-      if (name === "BlueAnemone") {
-        inner = [1.1, 0.87, 1.15, 1.76]; outer = [1.42, 1.29, 1.43, 1.96];
+      if (name === "MidnightClematis" || name === "AutumnAmaryllis") {
+        inner = [1.12, 1.34, 1.48, 1.62]; outer = [1.28, 1.52, 1.68, 1.84];
       }
-      heights = [0.05, 0.04, 0.03, 0.02]; span = 0.04; cup = 0.2; break;
+      if (name === "BlueAnemone" || name === "VelvetAnemone") {
+        inner = [0.92, 0.96, 1.24, 1.74]; outer = [1.24, 1.32, 1.54, 1.96];
+      }
+      heights = [0.14, 0.1, 0.05, 0.01]; span = 0.05; cup = 0.28; break;
     case "rose":
       inner = [0.8, 0.02, 0.05, 0.35]; outer = [1.15, 0.15, 0.6, 1.7];
       heights = [0.2, 0.18, 0.06, 0.02]; span = 0.24; cup = 0.5; break;

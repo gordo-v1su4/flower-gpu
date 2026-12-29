@@ -27,7 +27,7 @@ export function triangleContact(p: Point,a: Point,b: Point,c: Point,padding: num
  * arithmetic in the same order, so results match it exactly. The old version built
  * string keys and small arrays for every test, which made dense dahlias take tens of
  * seconds to prepare. */
-export function relaxContacts(positions: Float32Array, indices: number[], perPetal: number, columns: number, padding=0.012, iterations=2) {
+export function relaxContacts(positions: Float32Array, indices: ArrayLike<number>, perPetal: number, columns: number, padding=0.012, iterations=2) {
   const original=positions.slice(), cell=0.18;
   const triangles=indices.length/3, triOwner=new Int32Array(triangles);
   for(let t=0;t<triangles;t++) triOwner[t]=Math.floor(indices[t*3]!/perPetal);

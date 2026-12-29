@@ -9,7 +9,7 @@
   --ui-bright: #f3f3f3;
   --ui-hot: #acacac;
   --ui-dark: #343434;
-  --studio-width: 276px;
+  --studio-width: 396px;
   font-family: "Aptos", "Segoe UI", sans-serif;
   font-synthesis: none;
 }
@@ -131,7 +131,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .panel-button svg { width: 17px; }
 
 .interface { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
-.flower-caption { position: absolute; left: 36px; bottom: 98px; max-width: 365px; }
+.flower-caption { position: absolute; left: 36px; bottom: 98px; max-width: calc(100vw - 72px); }
 .interface {
   --ink: color-mix(in srgb, var(--accent) 62%, white);
   --muted: color-mix(in srgb, var(--accent) 82%, #231e19);
@@ -154,10 +154,11 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   margin: 0;
   color: var(--accent);
   font-family: "Baskerville", "Iowan Old Style", "Times New Roman", serif;
-  font-size: clamp(36px, 4vw, 58px);
-  line-height: 0.98;
+  font-size: clamp(26px, 3vw, 44px);
+  line-height: 1.02;
   font-weight: 400;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
 }
 #flower-description { margin: 16px 0 18px; max-width: 340px; color: var(--ink); font-size: 14px; line-height: 1.6; }
 .render-detail { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--muted); font-size: 9px; letter-spacing: 0.13em; }
@@ -290,16 +291,69 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   color-scheme: dark;
 }
 .lil-gui.lil-auto-place {
-  top: 84px;
+  top: 20px;
   right: 20px;
-  max-height: calc(100dvh - 108px);
+  max-height: calc(100dvh - 40px);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 7px;
   overflow: hidden;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
   backdrop-filter: blur(18px);
 }
-.panel-hidden .lil-gui { display: none; }
+.studio-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px 0 6px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(24, 24, 24, 0.96);
+}
+.lil-gui .studio-bar .studio-toggle, .lil-gui .studio-bar .studio-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ui-label);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition: color 140ms ease-out, background 140ms ease-out;
+}
+.lil-gui .studio-bar .studio-toggle {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 10px;
+  color: var(--ui-bright);
+}
+.lil-gui .studio-bar .studio-toggle:hover, .lil-gui .studio-bar .studio-reset:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+.lil-gui .studio-bar .studio-reset {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.studio-caret {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.7;
+  transition: transform 160ms ease-out;
+}
+body:not(.panel-hidden) .studio-caret { transform: rotate(180deg); }
+.panel-hidden #studio-panel > .lil-children { display: none; }
+.panel-hidden .studio-bar { border-bottom-color: transparent; }
 .curve-editor { padding: 14px 10px; border-bottom: 1px solid #343333; color: var(--ui-label); }
 .curve-editor label { display: block; margin-bottom: 9px; font-size: 12px; }
 .curve-editor select { width: 100%; padding: 5px; margin-bottom: 8px; border: 1px solid #454545; }
@@ -317,24 +371,32 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .lil-gui.root > .lil-title, .lil-gui.lil-root > .lil-title { text-transform: none; letter-spacing: 0.08em; font-size: 12px; }
 .lil-gui input, .lil-gui select, .lil-gui option { color-scheme: dark; background: #292929; color: var(--ui-bright); }
 .lil-gui .lil-controller.preset-choice button, .lil-gui .lil-controller.stage-choice button {
-  min-height: 24px;
+  min-height: 21px;
   background: transparent;
   color: var(--ui-label);
   text-align: left;
-  padding-left: 10px;
+  padding: 0 5px 0 14px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   box-shadow: none;
 }
-.lil-gui .lil-controller.preset-choice button:hover, .lil-gui .lil-controller.stage-choice button:hover { background: var(--ui-dark); }
+.lil-gui .lil-controller.preset-choice button:hover, .lil-gui .lil-controller.stage-choice button:hover { background-color: var(--ui-dark); }
 .lil-gui .specimen-list:not(.lil-closed) > .lil-children {
   display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 1px 2px;
+  max-height: none;
+  overflow: visible;
+  padding: 2px 4px 4px;
 }
 .lil-gui .specimen-list .preset-choice button {
-  padding-left: 15px;
-  background-image: radial-gradient(circle at 6px center, var(--petal) 3px, transparent 3.5px);
+  padding-left: 14px;
+  background-image: radial-gradient(circle at 6px center, var(--petal) 2.8px, transparent 3.4px);
 }
 .lil-gui .lil-controller.preset-choice.is-current button, .lil-gui .lil-controller.stage-choice.is-current button {
-  background: var(--ui-dark);
+  background-color: var(--ui-dark);
   color: var(--ui-bright);
   box-shadow: none;
 }

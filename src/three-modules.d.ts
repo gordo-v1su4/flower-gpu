@@ -239,7 +239,7 @@ declare module "three/webgpu" {
   }
 
   export class WebGPURenderer {
-    shadowMap: { enabled: boolean };
+    shadowMap: { enabled: boolean; autoUpdate?: boolean; needsUpdate?: boolean };
     backend: { isWebGPUBackend: boolean };
     constructor(parameters?: { canvas?: HTMLCanvasElement; antialias?: boolean });
     toneMapping: number;

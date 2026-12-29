@@ -28,6 +28,8 @@ export function trackPetalBrush(canvas:HTMLCanvasElement) {
   canvas.addEventListener("pointermove",track);
   return (dt:number) => {
     brushStrength.value=interaction.strength;
-    if(field.step(dt,interaction.response,interaction.enabled)) brushMap.needsUpdate=true;
+    const moved = field.step(dt,interaction.response,interaction.enabled);
+    if(moved) brushMap.needsUpdate=true;
+    return moved;
   };
 }
