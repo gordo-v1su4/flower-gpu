@@ -1,5 +1,5 @@
 import { Color, DoubleSide, MeshSSSNodeMaterial, Vector3 } from "three/webgpu";
-import { abs, attribute, cameraProjectionMatrix, clamp, dot, float, mix, modelViewMatrix, normalMap, normalWorld, positionLocal, pow, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
+import { abs, attribute, cameraProjectionMatrix, clamp, cos, cross, dot, float, max, mix, modelViewMatrix, normalMap, normalWorld, positionLocal, pow, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 import { brushMap, brushStrength } from "./petalBrush";
 import type { Wind } from "./wind";
 import { hasPetalSectors } from "./speciesSurfaces";
@@ -113,39 +113,53 @@ export function createSurfaceMaterial(s: FlowerSettings) {
     .mul(mix(0.62,1,smoothstep(0.03,0.61,along)));
   const material=new MeshSSSNodeMaterial({side:DoubleSide});
   const radialAttr = clamp(attribute("radialT", "float"), 0, 1);
+  const petalRef = attribute("petalRef", "vec3");
   // Spatially coherent traveling breeze (subtle per-petal lag instead of chaotic
   // phase inversion) prevents overlapping petals from slicing through each other.
-  const travel = positionLocal.x.mul(dx).add(positionLocal.z.mul(dz));
+  const travel = petalRef.x.mul(dx).add(petalRef.z.mul(dz));
   const wave = time.sub(travel.mul(2.1)).sub(along.mul(1.5)).add(seed.mul(0.24));
-  const twist = sin(wave.mul(1.32).add(seed.mul(0.35))).mul(across).mul(0.38);
+  const twist = sin(wave.mul(1.32).add(seed.mul(0.35))).mul(across).mul(0.3);
   const flutter = sin(wave).add(twist);
   // Radial + layer falloff keeps the flower heart calm while outer petals flex freely.
   const outer = smoothstep(0.26, 1.32, positionLocal.xz.length());
   const layerFreedom = mix(0.45, 1.0, radialAttr);
   const flex = along.mul(along).mul(outer).mul(layerFreedom);
-  // PositionLocal is the open rest pose on WebGPU. Bring the brush target
-  // towards the receptacle as the head closes, including in perspective.
-  const target = mix(vec3(0, along.mul(0.9), 0), positionLocal, openness);
-  const projected = cameraProjectionMatrix.mul(modelViewMatrix.mul(vec4(target, 1)));
+  // Sample the brush field ONCE per petal at its physical mid-blade centroid so
+  // every vertex of a petal moves coherently without rubber-warping across width.
+  const refTarget = mix(vec3(0, 0.35, 0), petalRef, openness);
+  const projected = cameraProjectionMatrix.mul(modelViewMatrix.mul(vec4(refTarget, 1)));
   const screen = projected.xy.div(projected.w).mul(0.5).add(0.5);
   const push = texture(brushMap, screen).level(0).rg.mul(255).sub(128).div(127);
-  // Project the pointer vector onto each local axis so gestures follow
-  // the hand after orbit, including side and underneath inspection.
-  const direction = vec3(
+  // Project the pointer stroke into local 3D space, then apply an isometric
+  // Rodrigues rotation around the petal's attachment pivot so blades swing and
+  // yield naturally while preserving petal length and silhouette.
+  const force = vec3(
     dot(modelViewMatrix.element(0).xy, push),
     dot(modelViewMatrix.element(1).xy, push),
     dot(modelViewMatrix.element(2).xy, push),
   );
   const slotted = hasPetalSectors(s.name);
-  const brushFlex = along.mul(smoothstep(0.18, 1.05, positionLocal.xz.length()));
-  const pushMag = clamp(push.length(), 0, 1.5);
-  const brushPart = vec3(0, pushMag.mul(0.14).mul(mix(0.3, 1, radialAttr)), 0);
-  const bend = direction.mul(brushFlex).mul(openness).mul(brushStrength).mul(slotted ? 0.34 : 0.46)
-    .add(brushPart.mul(brushFlex).mul(openness).mul(brushStrength));
-  const lift = flutter.mul(breeze).mul(flex).mul(0.72);
-  const radial = clamp(lift.mul(0.42), -0.11, 0.11);
-  const drift = flex.mul(breeze).mul(sin(wave.add(0.84))).mul(slotted ? 0.12 : 0.38);
-  material.positionNode = positionLocal.add(bend).add(vec3(
+  const pivot = vec3(petalRef.x.mul(0.1), float(0.03), petalRef.z.mul(0.1));
+  const bladeVec = petalRef.sub(pivot);
+  const bladeDir = bladeVec.div(max(bladeVec.length(), float(0.001)));
+  const forceMag = force.length();
+  const scaledForce = force.mul(openness).mul(brushStrength).mul(slotted ? 0.56 : 0.74);
+  const rawAxis = cross(bladeDir, scaledForce.add(vec3(0, forceMag.mul(0.26), 0)));
+  const axisLen = rawAxis.length();
+  const rotAxis = rawAxis.div(max(axisLen, float(0.0001)));
+  const bendFactor = pow(along, 1.35).mul(smoothstep(0.03, 0.16, along));
+  const brushAngle = clamp(axisLen, 0, 0.52).mul(bendFactor).mul(smoothstep(0.001, 0.012, axisLen));
+  const cB = cos(brushAngle), sB = sin(brushAngle);
+  const rel = positionLocal.sub(pivot);
+  const brushed = pivot.add(
+    rel.mul(cB)
+      .add(cross(rotAxis, rel).mul(sB))
+      .add(rotAxis.mul(dot(rotAxis, rel)).mul(float(1).sub(cB)))
+  );
+  const lift = flutter.mul(breeze).mul(flex).mul(0.68);
+  const radial = clamp(lift.mul(0.38), -0.1, 0.1);
+  const drift = flex.mul(breeze).mul(sin(wave.add(0.84))).mul(slotted ? 0.1 : 0.34);
+  material.positionNode = brushed.add(vec3(
     positionLocal.x.mul(radial).add(dx.mul(drift)),
     lift,
     positionLocal.z.mul(radial).add(dz.mul(drift)),

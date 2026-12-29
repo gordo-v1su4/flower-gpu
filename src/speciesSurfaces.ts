@@ -134,8 +134,8 @@ function meadowLayout(s: FlowerSettings) {
     const slot = outer ? a.id - inner + 0.5 : a.id;
     a.angle = 0.32 + slot * Math.PI * 2 / a.count + Math.sin(a.id * 5.7 + s.variationSeed) * s.angularJitter;
     a.radius = s.phyllotaxisStartRadius + s.radialSpan * a.t;
-    const tierOffset = inner === count ? 0 : (outer ? -0.022 : 0.034);
-    const shingle = ((a.id % 2) * 2 - 1) * 0.011;
+    const tierOffset = inner === count ? 0 : (outer ? -0.012 : 0.014);
+    const shingle = ((a.id % 2) * 2 - 1) * 0.006;
     a.height = s.indexYOffset + cubic(HEIGHT_KEYS.map(k => s[k]), a.t) + tierOffset + shingle;
   }
   return rows;
@@ -157,11 +157,13 @@ const sunflower: SurfaceDefinition = {
     },cache);
     const crease = Math.cos(q*9.3+0.38*Math.sin(v*5+phase));
     const bend = v*v*(0.025*Math.sin(phase)+0.014*Math.sin(phase+4*v));
-    // Sculpted 3D chalice arch: inner ring rises higher, outer ring arches gently below.
-    const arch = Math.sin(v * Math.PI) * (front ? 0.12 : 0.045) - v * v * (front ? 0.035 : 0.095);
+    // Cohesive 3D collar arch emerging cleanly from beneath the disk rim:
+    // both rows sweep outward together with tight shingle clearance.
+    const pastRim = smooth((v - 0.26) / 0.74);
+    const arch = Math.sin(pastRim * Math.PI) * (front ? 0.048 : 0.022) - v * v * (front ? 0.018 : 0.042);
     point[0]+=bend*Math.cos(a.angle);
     point[2]-=bend*Math.sin(a.angle);
-    point[1]+=arch + blade*(0.011*crease+0.011*q*Math.sin(phase))+0.046*v**3*Math.cos(phase);
+    point[1]+=arch + blade*(0.009*crease+0.009*q*Math.sin(phase))+0.038*v**3*Math.cos(phase);
     return point;
   },
 };
@@ -284,8 +286,8 @@ const starWhorl: SurfaceDefinition = {
       cup: amaryllis ? 0.28 : 0.22, ruffle: amaryllis ? 0.014 : 0.024, delay: 0.05,
     }, cache);
     const wave = Math.sin(q * 7 + phase) * 0.022 * v * v;
-    const arch = Math.sin(v * Math.PI) * (a.ring === 0 ? 0.16 : 0.07) - v * v * (a.ring === 0 ? 0.04 : 0.1);
-    point[1] += wave + arch + (a.ring === 0 ? 0.065 : -0.025) * smooth(v / 0.35);
+    const arch = Math.sin(v * Math.PI) * (a.ring === 0 ? 0.075 : 0.036) - v * v * (a.ring === 0 ? 0.025 : 0.055);
+    point[1] += wave + arch + (a.ring === 0 ? 0.032 : -0.015) * smooth(v / 0.35);
     return point;
   },
 };

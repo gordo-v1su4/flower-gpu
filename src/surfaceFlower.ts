@@ -120,6 +120,7 @@ function buildMorphGeometry(result: PreparedSurface): BufferGeometry {
   geometry.setAttribute("uv", new Float32BufferAttribute(result.uv, 2));
   geometry.setAttribute("petalId", new Float32BufferAttribute(result.ids, 1));
   geometry.setAttribute("radialT", new Float32BufferAttribute(result.radial, 1));
+  geometry.setAttribute("petalRef", new Float32BufferAttribute(result.ref, 3));
   geometry.setIndex(new Uint32BufferAttribute(result.indices, 1));
   geometry.morphTargetsRelative = true;
   geometry.morphAttributes.position = result.poses.slice(0, -1).map(p => new Float32BufferAttribute(p, 3));
@@ -196,6 +197,7 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
         geometry.setAttribute("uv", new Float32BufferAttribute(preview.uv, 2));
         geometry.setAttribute("petalId", new Float32BufferAttribute(preview.ids, 1));
         geometry.setAttribute("radialT", new Float32BufferAttribute(preview.radial, 1));
+        geometry.setAttribute("petalRef", new Float32BufferAttribute(preview.ref, 3));
         geometry.setIndex(new Uint32BufferAttribute(preview.indices, 1));
         geometry.setAttribute("normal", new Float32BufferAttribute(preview.normal, 3));
         petals.geometry.dispose();

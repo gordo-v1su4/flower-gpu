@@ -43,7 +43,7 @@ const SKIP_RELAX = new Set([
   "MidnightClematis", "AutumnAmaryllis",
 ]);
 
-type Preview = {positions:Float32Array; normal:Float32Array; uv:Float32Array; ids:Float32Array; radial:Float32Array; indices:Uint32Array};
+type Preview = {positions:Float32Array; normal:Float32Array; uv:Float32Array; ids:Float32Array; radial:Float32Array; ref:Float32Array; indices:Uint32Array};
 export function prepareSurface(s: FlowerSettings, preview?: (pose:Preview)=>void, open=1) {
   const definition=SURFACES[s.name];
   if(!definition) throw new Error(`Unknown specimen ${s.name}`);
@@ -112,7 +112,19 @@ export function prepareSurface(s: FlowerSettings, preview?: (pose:Preview)=>void
   // Prioritize the current pose, then bake the rest without repeating work.
   const first=bracketTimes(open,times).map(t=>times.indexOf(t));
   const order=[...first,...times.map((_,i)=>i).reverse().filter(i=>!first.includes(i))];
-  const attributes={uv,ids,radial,indices:triangles};
+  const ref=new Float32Array(totalVerts*3);
+  const midRow=Math.min(rows-1,Math.round((rows-1)*0.62));
+  const midCol=Math.min(columns-1,Math.round((columns-1)*0.5));
+  const writePetalRef=(src:Float32Array, dst:Float32Array)=>{
+    for(let p=0;p<roots.length;p++) {
+      const base=roots[p]!.id*perPetal;
+      const midIdx=(base+midRow*columns+midCol)*3;
+      const rx=src[midIdx]!, ry=src[midIdx+1]!, rz=src[midIdx+2]!;
+      let ptr=base*3;
+      for(let k=0;k<perPetal;k++) { dst[ptr++]=rx; dst[ptr++]=ry; dst[ptr++]=rz; }
+    }
+  };
+  const attributes={uv,ids,radial,ref,indices:triangles};
   const padding=Math.max(0.003,s.petalClearance*0.24);
   const cageU=new Float32Array(cc), cageV=new Float32Array(cr);
   for(let col=0;col<cc;col++) cageU[col]=col/(cc-1);
@@ -176,6 +188,7 @@ export function prepareSurface(s: FlowerSettings, preview?: (pose:Preview)=>void
     contacts[frame] = contactCount;
     poses[frame] = positions;
     normals[frame] = vertexNormals(positions,triangles);
+    if (time === 1) writePetalRef(positions, ref);
     if(preview && frame===first.at(-1)) {
       const lo=first[0]!;
       function blend(frames:Float32Array[]) {
@@ -185,7 +198,10 @@ export function prepareSurface(s: FlowerSettings, preview?: (pose:Preview)=>void
         for(let i=0;i<a.length;i++) out[i]=a[i]!*invT+b[i]!*t;
         return out;
       }
-      preview({...attributes,positions:blend(poses),normal:blend(normals)});
+      const previewPos = blend(poses);
+      const previewRef = time === 1 ? ref : new Float32Array(totalVerts * 3);
+      if (time !== 1) writePetalRef(previewPos, previewRef);
+      preview({...attributes,ref:previewRef,positions:previewPos,normal:blend(normals)});
     }
   }
   return {poses,normals,times:[...times],...attributes,contacts,milliseconds:performance.now()-started};
