@@ -314,6 +314,18 @@ export function attachmentSocket(s:FlowerSettings,a:Attachment):Point {
   return [Math.sin(a.angle)*radius,0.025+(1-a.t)*0.025,Math.cos(a.angle)*radius];
 }
 
+/** Curved basal claw arc along the receptacle rim so petals attach with real
+ * botanical width instead of pinching to a single 0-width point. At u=0.5 this
+ * matches attachmentSocket(s, a) identically. */
+function basalAttachment(s:FlowerSettings,a:Attachment,u:number):Point {
+  const radius=0.055+0.1*a.t;
+  const slots=Math.max(3,a.count);
+  const maxSpan=Math.min(Math.PI/slots*0.76,0.44);
+  const angle=a.angle+(u-0.5)*maxSpan;
+  const y=0.025+(1-a.t)*0.025;
+  return [Math.sin(angle)*radius,y,Math.cos(angle)*radius];
+}
+
 const SECTOR_SPECIES = new Set([
   "Sunflower", "ObsidianSunflower", "FrostAster", "CoralGerbera", "ChampagneDaisy", "CrimsonGerbera",
   "GardenCosmos", "StargazerLily", "PassionFlower", "SacredLotus",
@@ -339,7 +351,8 @@ export function unfold(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,
   const q = 2*u-1;
   const theta = v * (Math.PI - 0.065 - 0.18 * (1-layer) - 0.13*q*q);
   const span = layered ? 1.11 : 0.97;
-  const angle = a.angle + q * Math.PI / slots * (span-s.petalClearance) * smooth(v/0.24);
+  const basalSpan = Math.min(Math.PI / Math.max(3, a.count) * 0.38, 0.22);
+  const angle = a.angle + q * mix(basalSpan, Math.PI / slots * (span-s.petalClearance), smooth(v/0.24));
   const root = 1-smooth(v/0.32);
   const crease = 1-0.045*q*q + 0.014*Math.sin(a.id*7.17+v*4);
   const r = radius*Math.sin(theta)*crease+(0.055+0.1*a.t)*root;
@@ -359,7 +372,7 @@ export function usesRoundBud(name:string) {
 
 export function evaluateSpecimenSurface(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,cache?:Map<string,number[]>):Point {
   const definition=SURFACES[s.name]!;
-  if (v === 0) return attachmentSocket(s,a);
+  if (v === 0) return basalAttachment(s,a,u);
   const slotted = hasPetalSectors(s.name);
   const lily = s.name === "StargazerLily", cosmos = s.name === "GardenCosmos";
   const layered = lily || (cosmos && a.count % 2 === 0);
@@ -367,7 +380,7 @@ export function evaluateSpecimenSurface(s:FlowerSettings,a:Attachment,u:number,v
   const point=definition.evaluate(s,a,u,v,spherical ? 1 : p,cache);
   if (v < 0.27) {
     const originalRoot=definition.evaluate(s,a,0.5,0,p,cache);
-    const root=attachmentSocket(s,a);
+    const root=basalAttachment(s,a,u);
     const weight=1-smooth(v/0.27);
     for(let k=0;k<3;k++) point[k]+=(root[k]!-originalRoot[k]!)*weight;
   }

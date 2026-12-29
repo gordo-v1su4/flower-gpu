@@ -92,27 +92,34 @@ export function createAnatomy(settings: FlowerSettings): FlowerAnatomy {
   stem.position.y = -1.35;
   group.add(stem);
 
-  // Sculpted calyx cup pivoted right at y=0 (the stem top) so bending or tilting
-  // the flower head never disconnects the calyx from the stem, while swelling
-  // smoothly upward into the petal bases.
+  // Smooth high-segment organic receptacle cup pivoted at y=0 (stem top).
+  // Swells up to r=0.215 around y=0.05..0.11 so every petal's broad basal claw
+  // seats physically into the fleshy green receptacle with zero gap from below.
   const hipProfile = [
-    new Vector2(0.028, -0.06),
-    new Vector2(0.042, -0.025),
-    new Vector2(0.11, 0.005),
-    new Vector2(0.168, 0.038),
-    new Vector2(0.175, 0.068),
-    new Vector2(0.14, 0.09),
-    new Vector2(0.05, 0.095),
-    new Vector2(0.001, 0.095),
+    new Vector2(0.028, -0.09),
+    new Vector2(0.032, -0.06),
+    new Vector2(0.046, -0.035),
+    new Vector2(0.078, -0.012),
+    new Vector2(0.124, 0.008),
+    new Vector2(0.168, 0.026),
+    new Vector2(0.200, 0.046),
+    new Vector2(0.214, 0.066),
+    new Vector2(0.212, 0.084),
+    new Vector2(0.194, 0.100),
+    new Vector2(0.154, 0.112),
+    new Vector2(0.092, 0.118),
+    new Vector2(0.001, 0.120),
   ];
-  const calyx = new Mesh(new LatheGeometry(hipProfile, 24), stemMaterial);
+  const calyx = new Mesh(new LatheGeometry(hipProfile, 36), stemMaterial);
   head.add(calyx);
   const sepals = new Group();
-  const sepalGeometry = createPetalGeometry({...settings, segments: 20, widthSegments: 10, petalProfile: "pointed", length: 0.48, width: 0.22, baseWidth: 0.7, tipWidth: 0.12, bloomRootRoundness: 0.2});
+  const sepalGeometry = createPetalGeometry({...settings, segments: 20, widthSegments: 10, petalProfile: "pointed", length: 0.48, width: 0.24, baseWidth: 0.78, tipWidth: 0.12, bloomRootRoundness: 0.2});
   for (let i = 0; i < 5; i++) {
+    const angle = i * Math.PI * 2 / 5;
     const sepal = new Mesh(sepalGeometry, leafMaterial);
-    sepal.position.y = 0.015;
-    sepal.rotation.set(1.9, i * Math.PI * 2 / 5, 0, "YXZ");
+    // Seat sepals along the outer calyx shoulder so they cup the petal bases cleanly.
+    sepal.position.set(Math.sin(angle) * 0.145, 0.048, Math.cos(angle) * 0.145);
+    sepal.rotation.set(1.62, angle, 0, "YXZ");
     sepals.add(sepal);
   }
   head.add(sepals);
