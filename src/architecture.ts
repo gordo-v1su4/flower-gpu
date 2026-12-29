@@ -74,6 +74,31 @@ const ARCHITECTURES: Record<string, FlowerArchitecture> = {
     rootInner: 0.03, rootOuter: 0.56, rootPower: 0.62,
     radialSpread: 0.06, layerHeight: 1, ringGap: 0.008, angleOffset: 0.4, centerScale: 0,
   },
+  TwilightRose: {
+    kind: "rose", rings: 7, weights: COMPOSITE_WEIGHTS,
+    rootInner: 0.03, rootOuter: 0.56, rootPower: 0.62,
+    radialSpread: 0.06, layerHeight: 1, ringGap: 0.008, angleOffset: 0.4, centerScale: 0,
+  },
+  ObsidianSunflower: { ...ray, rings: 2, weights: [1, 1] },
+  MidnightClematis: { ...ray, rings: 2, weights: [1, 1] },
+  TigerMallow: { ...ray, kind: "poppy", rings: 2, weights: [1, 1] },
+  FrostAster: { ...ray, rings: 2, weights: [1, 1] },
+  PlumPeony: {
+    kind: "peony", rings: 4, weights: COMPOSITE_WEIGHTS,
+    rootInner: 0.42, rootOuter: 0.92, rootPower: 0.7,
+    radialSpread: 0.18, layerHeight: 0.68, ringGap: 0.014, angleOffset: 0.32, centerScale: 0.28,
+  },
+  CoralGerbera: { ...ray, rings: 2, weights: [1, 1] },
+  ChampagneDaisy: { ...ray, rings: 2, weights: [1, 1] },
+  CrimsonGerbera: { ...ray, rings: 2, weights: [1, 1] },
+  EmberLotus: {
+    kind: "peony", rings: 4, weights: COMPOSITE_WEIGHTS,
+    rootInner: 0.42, rootOuter: 0.92, rootPower: 0.7,
+    radialSpread: 0.18, layerHeight: 0.66, ringGap: 0.014, angleOffset: 0.25, centerScale: 0.26,
+  },
+  AbyssalDahlia: { ...ray, kind: "chrysanthemum", rings: 9, weights: DENSE_WEIGHTS },
+  AutumnAmaryllis: { ...ray, rings: 2, weights: [1, 1] },
+  VelvetAnemone: { ...ray, rings: 2, weights: [1, 1] },
 };
 
 export function architectureFor(name: string): FlowerArchitecture {

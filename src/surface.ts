@@ -2,6 +2,7 @@ import type { FlowerSettings } from "./settings";
 import { cubic, samplePetal, shapeFor, INNER_KEYS, OUTER_KEYS, HEIGHT_KEYS } from "./shape";
 import { outline, ruffle } from "./petalMesh";
 import { PRESETS } from "./presets";
+import { architectureFor } from "./architecture";
 
 export type Point = [number, number, number];
 export type Attachment = { id: number; ring: number; count: number; t: number; angle: number; radius: number; height: number; scale: number; width: number; length: number };
@@ -13,7 +14,7 @@ const ROSE_REFERENCE={...PRESETS.find(p=>p.name==='CopperRose')!,...shapeFor('Co
 
 /** Explicit receptacle attachments. Rose spirals and dahlia whorls are independent layouts. */
 export function attachments(s: FlowerSettings): Attachment[] {
-  const rose = s.name === "CopperRose";
+  const rose = architectureFor(s.name).kind === "rose";
   const n = Math.max(1, Math.min(300, Math.round(s.instanceCount)));
   const outerRings=s.name==='SunburstDahlia'?6:7;
   const rings = rose ? 1 : outerRings+3;
@@ -42,7 +43,7 @@ export function attachments(s: FlowerSettings): Attachment[] {
  * cylindrical wrap, and edge curl. This exact evaluator supplies rendering and contacts. */
 export function evaluateSurface(s: FlowerSettings, a: Attachment, u: number, v: number, progress: number, cache?: Map<string,number[]>): Point {
   if(v===0) return [a.radius*Math.sin(a.angle),a.height,a.radius*Math.cos(a.angle)];
-  const rose = s.name === "CopperRose";
+  const rose = architectureFor(s.name).kind === "rose";
   const core=!rose&&a.ring<3;
   const delay = Math.pow(1-a.t,s.animationOrder)*s.animationSpread;
   const bias=0.39-delay+0.46*(0.5-v)+s.animationJitter*Math.sin(a.id*7.77);

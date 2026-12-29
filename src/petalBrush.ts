@@ -2,9 +2,11 @@ import { DataTexture, LinearFilter, RGBAFormat, UnsignedByteType } from "three/w
 import { uniform } from "three/tsl";
 import { createBrushField } from "./brushField";
 
-export const interaction = { enabled:true, strength:0.65, response:100 };
+export const interaction = { enabled:true, strength:0.85, response:100 };
 export const brushStrength = uniform(interaction.strength);
+export const brushStem = { x: 0, z: 0 };
 const field = createBrushField();
+export const brushHead = field.head;
 export const brushMap = new DataTexture(field.pixels,field.width,field.height,RGBAFormat,UnsignedByteType);
 brushMap.magFilter=brushMap.minFilter=LinearFilter;
 brushMap.needsUpdate=true;
@@ -28,6 +30,8 @@ export function trackPetalBrush(canvas:HTMLCanvasElement) {
   canvas.addEventListener("pointermove",track);
   return (dt:number) => {
     brushStrength.value=interaction.strength;
-    if(field.step(dt,interaction.response,interaction.enabled)) brushMap.needsUpdate=true;
+    const moved = field.step(dt,interaction.response,interaction.enabled);
+    if(moved) brushMap.needsUpdate=true;
+    return moved;
   };
 }

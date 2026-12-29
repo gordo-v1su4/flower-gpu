@@ -40,6 +40,7 @@ declare module "three/webgpu" {
   }
 
   export class Matrix4 {
+    elements: number[];
     compose(position: Vector3, quaternion: Quaternion, scale: Vector3): this;
   }
 
@@ -196,6 +197,7 @@ declare module "three/webgpu" {
     aspect: number;
     fov: number;
     position: Vector3;
+    matrixWorld: Matrix4;
     updateProjectionMatrix(): void;
   }
 
@@ -207,6 +209,7 @@ declare module "three/webgpu" {
     top: number;
     bottom: number;
     position: Vector3;
+    matrixWorld: Matrix4;
     lookAt(x: number, y: number, z: number): void;
     updateProjectionMatrix(): void;
   }
@@ -239,7 +242,7 @@ declare module "three/webgpu" {
   }
 
   export class WebGPURenderer {
-    shadowMap: { enabled: boolean };
+    shadowMap: { enabled: boolean; autoUpdate?: boolean; needsUpdate?: boolean };
     backend: { isWebGPUBackend: boolean };
     constructor(parameters?: { canvas?: HTMLCanvasElement; antialias?: boolean });
     toneMapping: number;

@@ -9,7 +9,7 @@
   --ui-bright: #f3f3f3;
   --ui-hot: #acacac;
   --ui-dark: #343434;
-  --studio-width: 276px;
+  --studio-width: 396px;
   font-family: "Aptos", "Segoe UI", sans-serif;
   font-synthesis: none;
 }
@@ -131,7 +131,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .panel-button svg { width: 17px; }
 
 .interface { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
-.flower-caption { position: absolute; left: 36px; bottom: 98px; max-width: 365px; }
+.flower-caption { position: absolute; left: 36px; bottom: 98px; max-width: calc(100vw - 72px); }
 .interface {
   --ink: color-mix(in srgb, var(--accent) 62%, white);
   --muted: color-mix(in srgb, var(--accent) 82%, #231e19);
@@ -154,10 +154,11 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   margin: 0;
   color: var(--accent);
   font-family: "Baskerville", "Iowan Old Style", "Times New Roman", serif;
-  font-size: clamp(36px, 4vw, 58px);
-  line-height: 0.98;
+  font-size: clamp(26px, 3vw, 44px);
+  line-height: 1.02;
   font-weight: 400;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
 }
 #flower-description { margin: 16px 0 18px; max-width: 340px; color: var(--ink); font-size: 14px; line-height: 1.6; }
 .render-detail { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--muted); font-size: 9px; letter-spacing: 0.13em; }
@@ -290,16 +291,69 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   color-scheme: dark;
 }
 .lil-gui.lil-auto-place {
-  top: 84px;
+  top: 20px;
   right: 20px;
-  max-height: calc(100dvh - 108px);
+  max-height: calc(100dvh - 40px);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 7px;
   overflow: hidden;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
   backdrop-filter: blur(18px);
 }
-.panel-hidden .lil-gui { display: none; }
+.studio-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px 0 6px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(24, 24, 24, 0.96);
+}
+.lil-gui .studio-bar .studio-toggle, .lil-gui .studio-bar .studio-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ui-label);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition: color 140ms ease-out, background 140ms ease-out;
+}
+.lil-gui .studio-bar .studio-toggle {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 10px;
+  color: var(--ui-bright);
+}
+.lil-gui .studio-bar .studio-toggle:hover, .lil-gui .studio-bar .studio-reset:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+.lil-gui .studio-bar .studio-reset {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.studio-caret {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.7;
+  transition: transform 160ms ease-out;
+}
+body:not(.panel-hidden) .studio-caret { transform: rotate(180deg); }
+.panel-hidden #studio-panel > .lil-children { display: none; }
+.panel-hidden .studio-bar { border-bottom-color: transparent; }
 .curve-editor { padding: 14px 10px; border-bottom: 1px solid #343333; color: var(--ui-label); }
 .curve-editor label { display: block; margin-bottom: 9px; font-size: 12px; }
 .curve-editor select { width: 100%; padding: 5px; margin-bottom: 8px; border: 1px solid #454545; }
@@ -317,24 +371,32 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .lil-gui.root > .lil-title, .lil-gui.lil-root > .lil-title { text-transform: none; letter-spacing: 0.08em; font-size: 12px; }
 .lil-gui input, .lil-gui select, .lil-gui option { color-scheme: dark; background: #292929; color: var(--ui-bright); }
 .lil-gui .lil-controller.preset-choice button, .lil-gui .lil-controller.stage-choice button {
-  min-height: 24px;
+  min-height: 21px;
   background: transparent;
   color: var(--ui-label);
   text-align: left;
-  padding-left: 10px;
+  padding: 0 5px 0 14px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   box-shadow: none;
 }
-.lil-gui .lil-controller.preset-choice button:hover, .lil-gui .lil-controller.stage-choice button:hover { background: var(--ui-dark); }
+.lil-gui .lil-controller.preset-choice button:hover, .lil-gui .lil-controller.stage-choice button:hover { background-color: var(--ui-dark); }
 .lil-gui .specimen-list:not(.lil-closed) > .lil-children {
   display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 1px 2px;
+  max-height: none;
+  overflow: visible;
+  padding: 2px 4px 4px;
 }
 .lil-gui .specimen-list .preset-choice button {
-  padding-left: 15px;
-  background-image: radial-gradient(circle at 6px center, var(--petal) 3px, transparent 3.5px);
+  padding-left: 14px;
+  background-image: radial-gradient(circle at 6px center, var(--petal) 2.8px, transparent 3.4px);
 }
 .lil-gui .lil-controller.preset-choice.is-current button, .lil-gui .lil-controller.stage-choice.is-current button {
-  background: var(--ui-dark);
+  background-color: var(--ui-dark);
   color: var(--ui-bright);
   box-shadow: none;
 }
@@ -365,36 +427,40 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .lil-gui .lil-controller.lil-number.range-out .lil-fill { background: linear-gradient(90deg, var(--ui-dark) 0%, var(--ui-hot) 100%); }
 
 @media (max-width: 900px) {
-  .flower-caption { left: 24px; bottom: 126px; max-width: 310px; }
-  .flower-caption h1 { font-size: 40px; }
+  .flower-caption { left: 24px; bottom: 126px; max-width: calc(100vw - 48px); }
+  .flower-caption h1 { font-size: clamp(24px, 4.8vw, 38px); }
   #flower-description { font-size: 13px; }
   .transport { bottom: 42px; left: 50%; }
 }
 
 @media (max-width: 600px) {
-  .masthead { padding: 18px 16px; }
+  .masthead { padding: 16px 14px; }
   .brand { gap: 8px; }
-  .brand svg { width: 25px; height: 25px; }
+  .brand svg { width: 24px; height: 24px; }
   .brand strong { font-size: 13px; }
   .brand small { font-size: 7px; }
-  .text-button { display: none; }
-  .panel-button { width: 44px; padding: 0; justify-content: center; }
-  .panel-button span { display: none; }
-  .flower-caption { left: 20px; bottom: 132px; max-width: calc(100vw - 40px); }
-  .collection-label { margin-bottom: 8px; font-size: 8px; }
-  .flower-caption h1 { font-size: 36px; }
+  .flower-caption { left: 16px; bottom: 118px; max-width: calc(100vw - 32px); }
+  .collection-label { margin-bottom: 6px; font-size: 8px; }
+  .flower-caption h1 { font-size: clamp(22px, 6.4vw, 32px); }
   #flower-description { display: none; }
-  .render-detail { margin-top: 12px; font-size: 8px; }
-  .transport { bottom: calc(36px + env(safe-area-inset-bottom)); gap: 6px; width: calc(100% - 24px); justify-content: center; }
+  .render-detail { margin-top: 8px; font-size: 8px; }
+  .transport { bottom: calc(28px + env(safe-area-inset-bottom)); gap: 6px; width: calc(100% - 24px); justify-content: center; }
   .footnote { font-size: 7px; gap: 7px; letter-spacing: 0.1em; }
-  .icon-button, .motion-controls button { min-height: 44px; }
-  .lil-gui .lil-controller.preset-choice button { min-height: 32px; }
+  .icon-button, .motion-controls button { min-height: 40px; }
   .motion-controls { flex: 1; justify-content: space-around; }
-  .motion-controls button { min-width: 44px; padding: 0 9px; }
+  .motion-controls button { min-width: 40px; padding: 0 9px; }
   .motion-controls button span { display: none; }
-  .icon-button { min-width: 40px; }
-  .lil-gui { --width: min(100vw - 24px, 320px); }
-  .lil-gui.lil-auto-place { top: 72px; right: 12px; max-height: calc(100dvh - 92px); }
+  .icon-button { min-width: 38px; }
+  .lil-gui { --width: calc(100vw - 24px); }
+  .panel-hidden .lil-gui { --width: auto; }
+  .lil-gui.lil-auto-place { top: 54px; left: 12px; right: 12px; max-height: calc(100dvh - 142px); }
+  .panel-hidden .lil-gui.lil-auto-place { top: 16px; left: auto; right: 12px; }
+  .lil-gui .specimen-list:not(.lil-closed) > .lil-children {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 44dvh;
+    overflow-y: auto;
+  }
+  .lil-gui .lil-controller.preset-choice button { min-height: 28px; font-size: 11.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -95,8 +95,13 @@ const peony:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p)=>{
   const rim=(0.19*(1-Math.sqrt(Math.max(0,1-q*q)))+0.024*(1+Math.cos(q*Math.PI*4))
     +0.012*(1+Math.sin(q*23)))*v**4;
   const along=v-rim;
-  const controls=INNER_KEYS.map((k,i)=>mix(s[k]-base[k],s[OUTER_KEYS[i]!]-base[OUTER_KEYS[i]!],layer));
-  const phi=Math.max(0,tip*along+cubic(controls,v)*v*0.2);
+  const c0=mix(s.curveBase-base.curveBase,s.outerBase-base.outerBase,layer);
+  const c1=mix(s.curveShoulder-base.curveShoulder,s.outerShoulder-base.outerShoulder,layer);
+  const c2=mix(s.curveBend-base.curveBend,s.outerBend-base.outerBend,layer);
+  const c3=mix(s.curveTip-base.curveTip,s.outerTip-base.outerTip,layer);
+  const iv=1-v;
+  const curveVal=iv*iv*iv*c0+3*iv*iv*v*c1+3*iv*v*v*c2+v*v*v*c3;
+  const phi=Math.max(0,tip*along+curveVal*v*0.2);
   const halfSlot=Math.PI/a.count*Math.min(0.98,0.95*s.width/1.3);
   const spread=smooth(v/0.22)*(1-0.15*v**5);
   const angle=q*halfSlot*spread;
@@ -110,8 +115,10 @@ const peony:SurfaceDefinition={layout:radialLayout,evaluate:(s,a,u,v,p)=>{
   const height=sy*Math.cos(release)-z*Math.sin(release);
   const lean=Math.sin(a.id*8.19+s.variationSeed)*s.petalRandomness*0.45*bloom;
   const px=x*Math.cos(lean)-height*Math.sin(lean),py=height*Math.cos(lean)+x*Math.sin(lean);
-  const heightEdit=cubic(HEIGHT_KEYS.map(k=>s[k]-base[k]),layer)*smooth(v/0.25);
-  return [px*Math.cos(a.angle)+r*Math.sin(a.angle),py+heightEdit,r*Math.cos(a.angle)-px*Math.sin(a.angle)];
+  const il=1-layer;
+  const heightEdit=(il*il*il*(s.heightCenter-base.heightCenter)+3*il*il*layer*(s.heightShoulder-base.heightShoulder)+3*il*layer*layer*(s.heightRim-base.heightRim)+layer*layer*layer*(s.heightEdge-base.heightEdge))*smooth(v/0.25);
+  const cosA=Math.cos(a.angle), sinA=Math.sin(a.angle);
+  return [px*cosA+r*sinA,py+heightEdit,r*cosA-px*sinA];
 }};
 // Alternate the two whorls by half a slot. Wide poppy petals fold into
 // opposing pairs, while the composites spread out around the pollen disk.
@@ -127,7 +134,9 @@ function meadowLayout(s: FlowerSettings) {
     const slot = outer ? a.id - inner + 0.5 : a.id;
     a.angle = 0.32 + slot * Math.PI * 2 / a.count + Math.sin(a.id * 5.7 + s.variationSeed) * s.angularJitter;
     a.radius = s.phyllotaxisStartRadius + s.radialSpan * a.t;
-    a.height = s.indexYOffset + cubic(HEIGHT_KEYS.map(k => s[k]), a.t);
+    const tierOffset = inner === count ? 0 : (outer ? -0.012 : 0.014);
+    const shingle = ((a.id % 2) * 2 - 1) * 0.006;
+    a.height = s.indexYOffset + cubic(HEIGHT_KEYS.map(k => s[k]), a.t) + tierOffset + shingle;
   }
   return rows;
 }
@@ -143,14 +152,18 @@ const sunflower: SurfaceDefinition = {
       ? Math.sin(Math.PI*v**1.71)**0.92
       : outline(s.petalProfile,v);
     const point = patch(s,a,u,v,p,{
-      blade, width:front?1:0.94, length:front?0.994:0.977,
-      cup:0.28, delay:0,
+      blade, width:(front?1:0.95)*(1+0.05*Math.sin(phase*1.7)), length:(front?1.0:0.985)*(1+0.035*Math.cos(phase*1.3)),
+      cup:0.32, delay:0,
     },cache);
     const crease = Math.cos(q*9.3+0.38*Math.sin(v*5+phase));
     const bend = v*v*(0.025*Math.sin(phase)+0.014*Math.sin(phase+4*v));
+    // Cohesive 3D collar arch emerging cleanly from beneath the disk rim:
+    // both rows sweep outward together with tight shingle clearance.
+    const pastRim = smooth((v - 0.26) / 0.74);
+    const arch = Math.sin(pastRim * Math.PI) * (front ? 0.048 : 0.022) - v * v * (front ? 0.018 : 0.042);
     point[0]+=bend*Math.cos(a.angle);
     point[2]-=bend*Math.sin(a.angle);
-    point[1]+=blade*(0.009*crease+0.009*q*Math.sin(phase))+0.052*v**3*Math.cos(phase);
+    point[1]+=arch + blade*(0.009*crease+0.009*q*Math.sin(phase))+0.038*v**3*Math.cos(phase);
     return point;
   },
 };
@@ -158,7 +171,7 @@ const sunflower: SurfaceDefinition = {
 const meadow: SurfaceDefinition = {
   layout: meadowLayout,
   evaluate(s, a, u, v, p, cache) {
-    const poppy = s.name === "FieldPoppy", cosmos = s.name === "GardenCosmos";
+    const poppy = s.name === "FieldPoppy" || s.name === "TigerMallow", cosmos = s.name === "GardenCosmos";
     const daisy = s.name === "OxeyeDaisy";
     const q = u * 2 - 1, phase = a.id * 11.73 + s.variationSeed;
     const pleat = Math.cos(q * (poppy ? 22 : 9.42) + Math.sin(v * 5 + phase) * 0.55);
@@ -259,13 +272,39 @@ const lotus: SurfaceDefinition = {
   },
 };
 
+const starWhorl: SurfaceDefinition = {
+  layout: meadowLayout,
+  evaluate(s, a, u, v, p, cache) {
+    const q = u * 2 - 1, phase = a.id * 8.31 + s.variationSeed;
+    const amaryllis = s.name === "AutumnAmaryllis";
+    const blade = amaryllis
+      ? Math.sin(Math.PI * Math.pow(v, 0.72)) ** 0.62 * (1 - 0.14 * smooth((v - 0.82) / 0.18))
+      : Math.sin(Math.PI * Math.pow(v, 0.96)) ** 0.78;
+    const point = patch(s, a, u, v, p, {
+      blade, width: (a.ring === 0 ? 1.05 : 0.99) * (1 + 0.03 * Math.sin(phase)),
+      length: (a.ring === 0 ? 1.0 : 0.97) * (1 + 0.025 * Math.cos(phase * 1.4)),
+      cup: amaryllis ? 0.28 : 0.22, ruffle: amaryllis ? 0.014 : 0.024, delay: 0.05,
+    }, cache);
+    const wave = Math.sin(q * 7 + phase) * 0.022 * v * v;
+    const arch = Math.sin(v * Math.PI) * (a.ring === 0 ? 0.075 : 0.036) - v * v * (a.ring === 0 ? 0.025 : 0.055);
+    point[1] += wave + arch + (a.ring === 0 ? 0.032 : -0.015) * smooth(v / 0.35);
+    return point;
+  },
+};
+
 export const SURFACES:Record<string,SurfaceDefinition>={
   SacredLotus:lotus,
-  FieldPoppy:meadow,OxeyeDaisy:meadow,Sunflower:sunflower,GardenCosmos:meadow,
+  FieldPoppy:meadow,TigerMallow:meadow,OxeyeDaisy:meadow,GardenCosmos:meadow,
+  Sunflower:sunflower,ObsidianSunflower:sunflower,FrostAster:sunflower,
+  CoralGerbera:sunflower,ChampagneDaisy:sunflower,CrimsonGerbera:sunflower,
+  MidnightClematis:starWhorl,AutumnAmaryllis:starWhorl,
   CopperRose:{layout:attachments,evaluate:evaluateSurface},
+  TwilightRose:{layout:attachments,evaluate:evaluateSurface},
   VelvetDahlia:{layout:attachments,evaluate:evaluateSurface},
   SunburstDahlia:rolled, PomponChrysanthemum:rolled,
-  SoftPeony:peony,GardenChrysanthemum:chrysanthemum,BlueAnemone:anemone,
+  SoftPeony:peony,PlumPeony:peony,EmberLotus:peony,
+  GardenChrysanthemum:chrysanthemum,AbyssalDahlia:chrysanthemum,
+  BlueAnemone:anemone,VelvetAnemone:anemone,
   StargazerLily:lily,PassionFlower:passion,
 };
 
@@ -275,8 +314,25 @@ export function attachmentSocket(s:FlowerSettings,a:Attachment):Point {
   return [Math.sin(a.angle)*radius,0.025+(1-a.t)*0.025,Math.cos(a.angle)*radius];
 }
 
+/** Curved basal claw arc along the receptacle rim so petals attach with real
+ * botanical width instead of pinching to a single 0-width point. At u=0.5 this
+ * matches attachmentSocket(s, a) identically. */
+function basalAttachment(s:FlowerSettings,a:Attachment,u:number):Point {
+  const radius=0.055+0.1*a.t;
+  const slots=Math.max(3,a.count);
+  const maxSpan=Math.min(Math.PI/slots*0.76,0.44);
+  const angle=a.angle+(u-0.5)*maxSpan;
+  const y=0.025+(1-a.t)*0.025;
+  return [Math.sin(angle)*radius,y,Math.cos(angle)*radius];
+}
+
+const SECTOR_SPECIES = new Set([
+  "Sunflower", "ObsidianSunflower", "FrostAster", "CoralGerbera", "ChampagneDaisy", "CrimsonGerbera",
+  "GardenCosmos", "StargazerLily", "PassionFlower", "SacredLotus",
+]);
+
 export function hasPetalSectors(name:string) {
-  return name==='Sunflower' || name==='GardenCosmos' || name==='StargazerLily' || name==='PassionFlower' || name==='SacredLotus';
+  return SECTOR_SPECIES.has(name);
 }
 
 /** Each petal grows around a nested spherical shell. Narrow the margins
@@ -284,7 +340,7 @@ export function hasPetalSectors(name:string) {
 export function unfold(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,point:Point):Point {
   if(v===0) return point;
   const dahlia = s.name === "SunburstDahlia" || s.name === "VelvetDahlia";
-  const spiral = s.name === "CopperRose" || s.name.endsWith("Chrysanthemum");
+  const spiral = s.name === "CopperRose" || s.name === "TwilightRose" || s.name === "AbyssalDahlia" || s.name.endsWith("Chrysanthemum");
   const single = s.name === "GardenCosmos" || s.name === "StargazerLily" || s.name === "PassionFlower";
   const layered = s.name === "StargazerLily" || s.name === "GardenCosmos";
   const layer = dahlia ? a.ring / (s.name === "SunburstDahlia" ? 8 : 9)
@@ -295,7 +351,8 @@ export function unfold(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,
   const q = 2*u-1;
   const theta = v * (Math.PI - 0.065 - 0.18 * (1-layer) - 0.13*q*q);
   const span = layered ? 1.11 : 0.97;
-  const angle = a.angle + q * Math.PI / slots * (span-s.petalClearance) * smooth(v/0.24);
+  const basalSpan = Math.min(Math.PI / Math.max(3, a.count) * 0.38, 0.22);
+  const angle = a.angle + q * mix(basalSpan, Math.PI / slots * (span-s.petalClearance), smooth(v/0.24));
   const root = 1-smooth(v/0.32);
   const crease = 1-0.045*q*q + 0.014*Math.sin(a.id*7.17+v*4);
   const r = radius*Math.sin(theta)*crease+(0.055+0.1*a.t)*root;
@@ -310,12 +367,12 @@ export function unfold(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,
 }
 
 export function usesRoundBud(name:string) {
-  return name !== "SoftPeony";
+  return name !== "SoftPeony" && name !== "PlumPeony" && name !== "EmberLotus";
 }
 
 export function evaluateSpecimenSurface(s:FlowerSettings,a:Attachment,u:number,v:number,p:number,cache?:Map<string,number[]>):Point {
   const definition=SURFACES[s.name]!;
-  if (v === 0) return attachmentSocket(s,a);
+  if (v === 0) return basalAttachment(s,a,u);
   const slotted = hasPetalSectors(s.name);
   const lily = s.name === "StargazerLily", cosmos = s.name === "GardenCosmos";
   const layered = lily || (cosmos && a.count % 2 === 0);
@@ -323,7 +380,7 @@ export function evaluateSpecimenSurface(s:FlowerSettings,a:Attachment,u:number,v
   const point=definition.evaluate(s,a,u,v,spherical ? 1 : p,cache);
   if (v < 0.27) {
     const originalRoot=definition.evaluate(s,a,0.5,0,p,cache);
-    const root=attachmentSocket(s,a);
+    const root=basalAttachment(s,a,u);
     const weight=1-smooth(v/0.27);
     for(let k=0;k<3;k++) point[k]+=(root[k]!-originalRoot[k]!)*weight;
   }
