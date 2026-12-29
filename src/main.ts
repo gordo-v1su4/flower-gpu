@@ -37,7 +37,8 @@ try {
   if(previous)assignPreset(settings,previous);
 } catch { /* Storage can be unavailable in embedded/private browser contexts. */ }
 const renderer = new WebGPURenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+const isCompactMobile = window.matchMedia("(max-width: 600px)").matches;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCompactMobile ? 1.5 : 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.92;
@@ -75,7 +76,8 @@ function fitCamera(): void {
 }
 fitCamera();
 if (reducedMotion.matches) settings.motionMode = "off";
-interaction.enabled = !reducedMotion.matches;
+// Direct pointer brushing is user-initiated, so keep it enabled by default.
+interaction.enabled = true;
 const updateBrush = trackPetalBrush(canvas);
 window.addEventListener("flower-reset-view", () => {
   flowerGroup.rotation.y = 0;
@@ -200,7 +202,8 @@ const key = new DirectionalLight(0xfff5ec, 2.2);
 key.position.set(3, 5, 4);
 scene.add(key);
 key.castShadow=true;
-key.shadow.mapSize.set(1536,1536);
+const shadowSize = isCompactMobile ? 1024 : 1536;
+key.shadow.mapSize.set(shadowSize, shadowSize);
 key.shadow.camera.left=-3;key.shadow.camera.right=3;
 key.shadow.camera.top=3;key.shadow.camera.bottom=-3;
 key.shadow.bias=-0.0003;

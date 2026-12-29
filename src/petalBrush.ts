@@ -2,7 +2,7 @@ import { DataTexture, LinearFilter, RGBAFormat, UnsignedByteType } from "three/w
 import { uniform } from "three/tsl";
 import { createBrushField } from "./brushField";
 
-export const interaction = { enabled:true, strength:0.65, response:100 };
+export const interaction = { enabled:true, strength:0.85, response:100 };
 export const brushStrength = uniform(interaction.strength);
 export const brushStem = { x: 0, z: 0 };
 const field = createBrushField();
