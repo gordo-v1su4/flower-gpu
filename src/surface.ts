@@ -86,22 +86,21 @@ export function evaluateSurface(s: FlowerSettings, a: Attachment, u: number, v: 
   if(rose)oz+=smooth((v-0.78)/0.22)*a.t*a.t*0.07;
   oz += s.bloomDome*Math.sin(v*Math.PI)**s.bloomDomePower*(1-signed*signed);
   if(rose){
-    // High pointed spiral heart tapering into a rounded urn bowl and gracefully reflexed outer guard petals.
-    const layer=a.t, guard=smooth((layer-0.34)/0.66);
+    // Tight high center, a swelling bowl, then a rolled guard-petal lip.
+    const layer=a.t, guard=smooth((layer-0.38)/0.62);
     const phase=a.id*7.43+s.variationSeed;
-    const along=v*(1-0.22*signed**4);
-    const spiral=signed*mix(1.88,1.02,layer)*smooth(v/0.42)+v*(0.64-0.34*layer);
-    const roll=smooth((along-0.66)/0.34);
-    const scallop=(0.018*Math.sin(signed*7+phase)+0.012*Math.cos(signed*13+phase))*v**3;
-    const organicRadius=1+0.055*Math.sin(phase*1.37)*guard;
-    const barrel=(0.044+0.68*layer**1.14)*(Math.sin(along*1.92)**0.72)*organicRadius;
-    const radius=s.length*(barrel*(1+0.085*signed)+guard*0.32*roll
-      +0.08*layer*Math.sin(Math.PI*v)+scallop*layer);
+    const along=v*(1-0.24*signed**4);
+    const spiral=signed*mix(1.89,0.99,layer)*smooth(v/0.43)+v*(0.63-0.34*layer);
+    const roll=smooth((along-0.73)/0.27);
+    const scallop=(0.014*Math.sin(signed*7+phase)+0.009*Math.cos(signed*13+phase))*v**4;
+    const barrel=(0.044+0.69*layer**1.17)*(Math.sin(along*1.96)**0.72);
+    const radius=s.length*(barrel*(1+0.085*signed)+guard*0.23*roll
+      +0.068*layer*Math.sin(Math.PI*v)+scallop*layer);
     ox=Math.sin(spiral)*radius;
     oz=Math.cos(spiral)*radius;
-    oy=a.height*(1-v)+s.length*((1.24-0.34*layer)*along
-      -0.09*guard*Math.sin(along*Math.PI*1.55)-0.31*guard*roll
-      +scallop+0.068*v*Math.sin(phase)+0.082*signed*guard*v*v);
+    oy=a.height*(1-v)+s.length*((1.18-0.19*layer)*along
+      -0.10*guard*Math.sin(along*Math.PI*1.55)-0.22*guard*roll
+      +scallop+0.058*v*Math.sin(phase)+0.078*signed*guard*v*v);
     // Independent proportions pivot around this petal's attachment, never the
     // flower origin. Keep the narrow inner cups taller than their horizontal size.
     const reference=ROSE_REFERENCE;

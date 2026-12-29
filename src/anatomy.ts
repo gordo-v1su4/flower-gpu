@@ -88,21 +88,22 @@ export function createAnatomy(settings: FlowerSettings): FlowerAnatomy {
   const stemHeight = positionLocal.y.div(2.7).add(0.5);
   const stalk = solid("#274f3b", 0.82);
   stalk.positionNode = positionLocal.add(vec3(bendX, 0, bendZ).mul(stemHeight.mul(stemHeight)));
-  const stem = new Mesh(new CylinderGeometry(0.026, 0.042, 2.7, 12, 24), stalk);
+  const stem = new Mesh(new CylinderGeometry(0.028, 0.044, 2.76, 12, 24), stalk);
   stem.position.y = -1.35;
   group.add(stem);
 
-  // Sculpted organic calyx cup / floral hip tapering seamlessly into the stem,
-  // sitting below petal bases so no flat green button pokes through the blossom.
+  // Sculpted calyx cup pivoted right at y=0 (the stem top) so bending or tilting
+  // the flower head never disconnects the calyx from the stem, while swelling
+  // smoothly upward into the petal bases.
   const hipProfile = [
-    new Vector2(0.028, -0.34),
-    new Vector2(0.044, -0.26),
-    new Vector2(0.115, -0.17),
-    new Vector2(0.168, -0.09),
-    new Vector2(0.172, -0.03),
-    new Vector2(0.132, 0.008),
-    new Vector2(0.04, 0.018),
-    new Vector2(0.001, 0.018),
+    new Vector2(0.028, -0.06),
+    new Vector2(0.042, -0.025),
+    new Vector2(0.11, 0.005),
+    new Vector2(0.168, 0.038),
+    new Vector2(0.175, 0.068),
+    new Vector2(0.14, 0.09),
+    new Vector2(0.05, 0.095),
+    new Vector2(0.001, 0.095),
   ];
   const calyx = new Mesh(new LatheGeometry(hipProfile, 24), stemMaterial);
   head.add(calyx);
@@ -110,7 +111,7 @@ export function createAnatomy(settings: FlowerSettings): FlowerAnatomy {
   const sepalGeometry = createPetalGeometry({...settings, segments: 20, widthSegments: 10, petalProfile: "pointed", length: 0.48, width: 0.22, baseWidth: 0.7, tipWidth: 0.12, bloomRootRoundness: 0.2});
   for (let i = 0; i < 5; i++) {
     const sepal = new Mesh(sepalGeometry, leafMaterial);
-    sepal.position.y = -0.035;
+    sepal.position.y = 0.015;
     sepal.rotation.set(1.9, i * Math.PI * 2 / 5, 0, "YXZ");
     sepals.add(sepal);
   }

@@ -139,27 +139,30 @@ export function createSurfaceMaterial(s: FlowerSettings) {
     dot(modelViewMatrix.element(2).xy, push),
   );
   const slotted = hasPetalSectors(s.name);
-  const pivot = vec3(petalRef.x.mul(0.1), float(0.03), petalRef.z.mul(0.1));
+  const pivot = vec3(petalRef.x.mul(0.12), float(0.04), petalRef.z.mul(0.12));
   const bladeVec = petalRef.sub(pivot);
   const bladeDir = bladeVec.div(max(bladeVec.length(), float(0.001)));
   const forceMag = force.length();
-  const petalReach = smoothstep(0.22, 1.12, petalRef.xz.length());
-  const scaledForce = force.mul(openness).mul(brushStrength).mul(petalReach).mul(slotted ? 0.44 : 0.58);
-  const rawAxis = cross(bladeDir, scaledForce.add(vec3(0, forceMag.mul(0.06).mul(petalReach), 0)));
+  // Strong center freeze: inner heart & petal bases stay firmly anchored while
+  // supple outer blades and distal tips curve smoothly with the brush.
+  const centerFreeze = smoothstep(0.32, 1.08, positionLocal.xz.length());
+  const spineFlex = along.mul(along).mul(smoothstep(0.16, 0.52, along));
+  const scaledForce = force.mul(openness).mul(brushStrength).mul(slotted ? 0.5 : 0.66);
+  const rawAxis = cross(bladeDir, scaledForce.add(vec3(0, forceMag.mul(0.06), 0)));
   const axisLen = rawAxis.length();
   const rotAxis = rawAxis.div(max(axisLen, float(0.0001)));
-  // Smooth asymptotic cap (~14 deg max) + NaN-free spine bend so strong one-way
-  // strokes never flip petals past vertical or tear open dark gaps in the heart.
-  const bendFactor = along.mul(smoothstep(0.04, 0.22, along));
-  const saturatedAngle = float(0.25).mul(axisLen.div(axisLen.add(0.45)));
-  const brushAngle = saturatedAngle.mul(bendFactor).mul(smoothstep(0.001, 0.012, axisLen));
+  // Progressive quadratic cantilever curve + subtle supple tip follow-through so
+  // petals bend like soft botanical tissue instead of pivoting like rigid boards.
+  const saturatedAngle = float(0.26).mul(axisLen.div(axisLen.add(0.42)));
+  const brushAngle = saturatedAngle.mul(spineFlex).mul(centerFreeze).mul(smoothstep(0.001, 0.012, axisLen));
   const cB = cos(brushAngle), sB = sin(brushAngle);
   const rel = positionLocal.sub(pivot);
+  const tipGive = scaledForce.mul(spineFlex).mul(along).mul(centerFreeze).mul(0.16);
   const brushed = pivot.add(
     rel.mul(cB)
       .add(cross(rotAxis, rel).mul(sB))
       .add(rotAxis.mul(dot(rotAxis, rel)).mul(float(1).sub(cB)))
-  );
+  ).add(tipGive);
   const lift = flutter.mul(breeze).mul(flex).mul(0.68);
   const radial = clamp(lift.mul(0.38), -0.1, 0.1);
   const drift = flex.mul(breeze).mul(sin(wave.add(0.84))).mul(slotted ? 0.1 : 0.34);

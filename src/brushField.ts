@@ -4,6 +4,8 @@ export function createBrushField(width=64, height=48) {
   const pixels = new Uint8Array(width*height*4).fill(128);
   const offset = new Float32Array(width*height*2);
   const velocity = new Float32Array(offset.length);
+  const head = { x: 0, y: 0 };
+  let headVx = 0, headVy = 0;
   let active=false;
 
   // Coordinates are normalized to the canvas. Distances use canvas height.
@@ -25,6 +27,16 @@ export function createBrushField(width=64, height=48) {
       const k=2*(i+j*width), weight=gain*(1-d2)**2.5;
       velocity[k]+=weight*dx;
       velocity[k+1]+=weight*dy;
+    }
+    // Impart a gentle global impulse to the flexible stem & flower head when
+    // brushing across the central bloom region.
+    const midX = (x + toX) * 0.5 - 0.5, midY = (y + toY) * 0.5 - 0.5;
+    const distFromCenter = Math.hypot(midX * aspect, midY);
+    const centerWeight = Math.max(0, 1 - distFromCenter / 0.55);
+    if (centerWeight > 0) {
+      const stemImpulse = 12 * centerWeight * Math.min(1, 0.18 / distance);
+      headVx += dx * stemImpulse;
+      headVy += dy * stemImpulse;
     }
     active=true;
   }
@@ -49,7 +61,22 @@ export function createBrushField(width=64, height=48) {
       pixels[4*(i>>1)+(i%2)]=128+Math.round(127*Math.tanh(offset[i]!*2.4));
       active ||= moving;
     }
+    // Heavier stem spring so the whole flower leans with a brush stroke and sways back.
+    const hOmega = 6.8, hZeta = 0.62;
+    const hOmegaD = hOmega * Math.sqrt(1 - hZeta * hZeta);
+    const hDecay = Math.exp(-hZeta * hOmega * dt);
+    const hc = Math.cos(hOmegaD * dt), hs = Math.sin(hOmegaD * dt), hInv = 1 / hOmegaD;
+    const nx = hDecay * (head.x * hc + (headVx + hZeta * hOmega * head.x) * hInv * hs);
+    const nvx = hDecay * (headVx * hc - (hOmega * hOmega * head.x + hZeta * hOmega * headVx) * hInv * hs);
+    const ny = hDecay * (head.y * hc + (headVy + hZeta * hOmega * head.y) * hInv * hs);
+    const nvy = hDecay * (headVy * hc - (hOmega * hOmega * head.y + hZeta * hOmega * headVy) * hInv * hs);
+    const hMoving = enabled && (Math.hypot(nx, ny) > 0.001 || Math.hypot(nvx, nvy) > 0.008);
+    head.x = hMoving ? nx : 0;
+    head.y = hMoving ? ny : 0;
+    headVx = hMoving ? nvx : 0;
+    headVy = hMoving ? nvy : 0;
+    active ||= hMoving;
     return true;
   }
-  return {pixels, width, height, stroke, step};
+  return {pixels, width, height, head, stroke, step};
 }

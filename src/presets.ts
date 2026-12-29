@@ -801,7 +801,7 @@ export const PRESETS: readonly FlowerPreset[] = [
   {
     ...SOURCE_PRESETS.find(p => p.name === "CopperRose")!,
     ...SHAPE_PROPORTIONS.CopperRose,
-    name: "TwilightRose", instanceCount: 24, length: 1.24, width: 1.24,
+    name: "TwilightRose",
     materialColorBottom: "#a83d2e", materialColorTop: "#eba882", materialTipColor: "#e4c8ce",
     materialBorderColor: "#46142c", materialVeinColor: "#5e2238", materialHighlightColor: "#f7d4bc",
     materialRoughness: 0.64, materialSpecular: 0.08, materialTransmission: 0.48,

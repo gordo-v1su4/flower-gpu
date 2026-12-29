@@ -4,7 +4,9 @@ import { createBrushField } from "./brushField";
 
 export const interaction = { enabled:true, strength:0.65, response:100 };
 export const brushStrength = uniform(interaction.strength);
+export const brushStem = { x: 0, z: 0 };
 const field = createBrushField();
+export const brushHead = field.head;
 export const brushMap = new DataTexture(field.pixels,field.width,field.height,RGBAFormat,UnsignedByteType);
 brushMap.magFilter=brushMap.minFilter=LinearFilter;
 brushMap.needsUpdate=true;

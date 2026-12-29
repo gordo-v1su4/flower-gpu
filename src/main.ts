@@ -19,7 +19,7 @@ import { createPanel } from "./gui";
 import { assignPreset, createSettings } from "./settings";
 import { PRESETS } from "./presets";
 import { lightingSettings } from "./lighting";
-import { interaction, trackPetalBrush } from "./petalBrush";
+import { brushHead, brushStem, interaction, trackPetalBrush } from "./petalBrush";
 import { createBloomPlayback } from "./playback";
 import { rimDirection, rimPower } from "./petalMaterial";
 import { getSurfaceRevision } from "./surfaceFlower";
@@ -263,6 +263,21 @@ function frame(now: number): void {
     if (studyView === null) controls.update(dt);
     else inspection.update(dt);
     const brushMoved = updateBrush(dt);
+    // Project screen-space brush push onto the flower's local XZ plane so brushing
+    // physically leans the flexible stem & head in the direction of the stroke.
+    const activeCam = studyView === null ? camera : ortho;
+    const m = activeCam.matrixWorld.elements;
+    const rx = m[0]!, rz = m[2]!, ux = m[4]!, uz = m[6]!;
+    const hx = Math.tanh(brushHead.x * 1.4) * interaction.strength;
+    const hy = Math.tanh(brushHead.y * 1.4) * interaction.strength;
+    const worldPushX = rx * hx + ux * hy;
+    const worldPushZ = rz * hx + uz * hy;
+    const cosY = Math.cos(-flowerGroup.rotation.y), sinY = Math.sin(-flowerGroup.rotation.y);
+    brushStem.x = worldPushX * cosY - worldPushZ * sinY;
+    brushStem.z = worldPushX * sinY + worldPushZ * cosY;
+    if (brushMoved && settings.motionMode === "off") {
+      flower.setSway(windTime, 0);
+    }
     renderer.toneMappingExposure=lightingSettings.exposure;
     const eye=(studyView===null?camera:ortho).position;
     const lightKey=`${lightingSettings.lighting}:${lightingSettings.fillStrength}:${lightingSettings.environmentStrength}:${lightingSettings.keyStrength}:${lightingSettings.rimStrength}:${lightingSettings.lightAngle}:${lightingSettings.lightElevation}:${lightingSettings.lighting==='Backlit'?`${eye.x.toFixed(2)},${eye.y.toFixed(2)},${eye.z.toFixed(2)}`:""}`;

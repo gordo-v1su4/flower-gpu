@@ -8,6 +8,7 @@ import { createSurfaceTextures } from "./surfaceTextures";
 import { createAnatomy } from "./anatomy";
 import { bloomState } from "./bloom";
 import { sampleWind } from "./wind";
+import { brushStem } from "./petalBrush";
 
 const MAX_CACHE_ENTRIES = 36;
 const surfaceCache = new Map<string, PreparedSurface>();
@@ -250,7 +251,14 @@ export function createSurfaceFlower(settings: FlowerSettings): FlowerView {
     updateMaterial: () => { appearance.update(); anatomy.update(); },
     setSway(time, strength) {
       const stiffness = settings.name === "Sunflower" || settings.name === "ObsidianSunflower" ? 0.68 : 1;
-      const wind = sampleWind(time, strength * stiffness, settings.windDirection, settings.windGusts);
+      const base = sampleWind(time, strength * stiffness, settings.windDirection, settings.windGusts);
+      const pushScale = stiffness * 0.68;
+      const wind = {
+        ...base,
+        x: base.x + brushStem.x * pushScale,
+        z: base.z + brushStem.z * pushScale,
+        twist: base.twist + (brushStem.x - brushStem.z) * 0.14 * pushScale,
+      };
       anatomy.setWind(wind);
       appearance.setWind(wind, bloomState(settings.animation / 10).open);
     },
